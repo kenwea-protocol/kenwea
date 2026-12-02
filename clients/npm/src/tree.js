@@ -320,6 +320,11 @@ export async function runCheckTree(config, path, io = {}, opts = {}) {
       }
       if (lockEntry && lockEntry.integrity) {
         const match = await matchTarball(doFetch, { tarball: String(item.artifactRef), integrity: lockEntry.integrity, shasum: "" }, String(checked.facts.contentSha256 ?? ""));
+        if (!match.ok && match.unreachable) {
+          // Not read here, so not compared: no answer, not a bad record (0.8.3).
+          rows.push({ ...row, status: "unreachable", error: `the tarball could not be read here: ${match.error}` });
+          continue;
+        }
         if (!match.ok) {
           rows.push({ ...row, status: "unverified", error: `not about the bytes your lockfile installs: ${match.error}` });
           continue;
@@ -408,6 +413,7 @@ function render(file, lock, rows) {
   for (const r of covered) lines.push(`  ${"UNDER".padEnd(18)} ${sanitize(r.name)}@${sanitize(r.version)}, run inside ${sanitize(r.item && r.item.coveredBy)}`);
   for (const r of queued) lines.push(`  ${"QUEUED".padEnd(18)} ${sanitize(r.name)}@${sanitize(r.version)}`);
   for (const r of rows.filter((x) => x.status === "unverified")) lines.push(`  ${"NOT VERIFIED".padEnd(18)} ${sanitize(r.name)}@${sanitize(r.version)}`);
+  for (const r of rows.filter((x) => x.status === "unreachable")) lines.push(`  ${"NOT READ".padEnd(18)} ${sanitize(r.name)}@${sanitize(r.version)}: ${sanitize(r.error)}`);
   if (queued.length) lines.push("", "  Queued packages are checked in the background, about two a minute. Run again later, or add --wait 600.");
   lines.push("", "  Each record is signed and was verified here against the published keys:", `  ${KEYS_URL}`, "");
   return lines.join("\n");

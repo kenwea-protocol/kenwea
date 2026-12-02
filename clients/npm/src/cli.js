@@ -83,7 +83,8 @@ Exit codes for check:
   0  checked and verified, and no gate tripped (or none was set)
   1  a --fail-on gate tripped
   2  the command line was wrong
-  3  no answer: not resolvable, not fetchable, refused or unreachable
+  3  no answer: not resolvable, not fetchable, refused or unreachable, or the
+     published keys or the tarball could not be read here
   4  the answer did not verify: bad or revoked signature, or not about these bytes
 
 Examples:

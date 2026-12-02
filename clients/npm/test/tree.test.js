@@ -148,3 +148,16 @@ test("check-tree sends the direct dependencies, and a covered package does not h
   assert.match(out.text, /UNDER\s+@scarf\/scarf@1\.4\.0, run inside esbuild@0\.25\.0/);
   assert.match(out.text, /Checked through your direct dependencies/);
 });
+
+// 0.8.3: a tarball that cannot be read here is not compared, so it is no answer
+// for that package, never "did not verify" (exit 4); a gate cannot pass on it.
+test("check-tree: a tarball that cannot be downloaded is not read, not unverified", async () => {
+  const facts = { verdict: "approved", reasonCode: "ran_ok", level: "quiet", installSteps: ["postinstall"], observed: { network: [], dns: [] } };
+  const n = network([{ packages: [signedItem(facts)] }]);
+  const down = /** @type {any} */ (async (/** @type {string} */ url, /** @type {any} */ init) => (url === REF ? { ok: false, status: 503 } : n.doFetch(url, init)));
+  const out = sink(), err = sink();
+  const res = await runCheckTree(CONFIG, lockFile(), { fetchImpl: down, stdout: out.stream, stderr: err.stream }, { failOn: ["network"] });
+  assert.equal(res.code, EXIT.NO_ANSWER, err.text);
+  assert.match(out.text, /NOT READ\s+esbuild@0\.25\.0: the tarball could not be read here: the tarball returned HTTP 503/);
+  assert.doesNotMatch(err.text, /did not verify/);
+});

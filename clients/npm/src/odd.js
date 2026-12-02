@@ -16,6 +16,15 @@
 //
 // The Claude Code plugin keeps an identical copy in scripts/lib.mjs, so it does
 // not depend on a new release of this package. Change both together.
+//
+// The rule has a name, ODD_RULE, printed beside every count (2026-11-16, yuigui
+// on Moltbook): without it two client versions could print different counts for
+// the same record and neither would say which rule it applied. The README
+// writes the rule out so anyone can recompute the count. Any change to what is
+// counted, or to how an item is worded, gets a new name (odd-2, ...), and the
+// README keeps the old rule beside the new one. odd-1 is the rule @kenwea/mcp
+// 0.8.0 and plugin 1.8.0 applied before it had a name.
+export const ODD_RULE = "odd-1";
 
 const EXPECTED_LOAD = [/entry is a \.\w+ file/, /expects a browser/];
 const NOT_DONE = new Set(["failed", "blocked", "not_reached"]);

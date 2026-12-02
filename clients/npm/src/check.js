@@ -28,7 +28,7 @@ import { createHash, createPublicKey, verify as verifySignature } from "node:cry
 
 import { buildHeaders } from "./protocol.js";
 import { redact } from "./config.js";
-import { oddFields } from "./odd.js";
+import { ODD_RULE, oddFields } from "./odd.js";
 
 /**
  * @typedef {import("./config.js").BridgeConfig} BridgeConfig
@@ -174,6 +174,10 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
     err.write("[kenwea-mcp] the server returned no readable result\n");
     return done(EXIT.NO_ANSWER, null, null);
   }
+  // The notary's cachedRun sits beside the signature, not in it. It is never
+  // passed on as the server sent it: once the record verifies it is rebuilt
+  // from the verified facts, so --json carries no unverified copy (0.8.2).
+  delete result.cachedRun;
 
   // An honest non-answer: the server could not read the artifact. Reporting it is
   // a success when nothing is gated on it; a gate that asked a question and got no
@@ -213,6 +217,14 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
       const match = await matchTarball(doFetch, pkg, String(facts.contentSha256 ?? ""));
       if (!match.ok) {
         out.write(opts.json ? JSON.stringify(result) + "\n" : render(result, ref, signer));
+        // The tarball could not be downloaded here (network, HTTP status): nothing
+        // was compared and nothing found wrong, so no answer (exit 3), as for an
+        // unreadable key list (0.8.3). Until then it was exit 4, which the guard
+        // asks about and, where nobody can be asked, denies.
+        if (match.unreachable) {
+          err.write(`[kenwea-mcp] the tarball could not be read here, so the record could not be matched to it and nothing is claimed about it: ${sanitize(match.error)}\n`);
+          return done(EXIT.NO_ANSWER, null, result);
+        }
         err.write(`[kenwea-mcp] the record is not about the bytes npm installs: ${sanitize(match.error)}\n`);
         return done(EXIT.UNVERIFIED, null, result);
       }
@@ -222,7 +234,16 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
   // What the signed record knows that its level does not say (odd.js). Computed
   // here from the verified facts, so it is ours and unsigned, and named so.
   result.oddFields = oddFields(facts);
-  out.write(opts.json ? JSON.stringify(result) + "\n" : render(result, ref, signer));
+  if (signer) {
+    // The rule that made the list, so two versions of this CLI can be told
+    // apart (odd.js, README "The look at rule"). odd-1 reads the signed
+    // payload, so the name is claimed only for a verified record.
+    result.oddRule = ODD_RULE;
+    if (result.cached) result.cachedRun = verifiedRun(facts);
+  } else {
+    result.oddNote = "counted from a record that was not verified (--no-verify), so no rule is named";
+  }
+  out.write(opts.json ? JSON.stringify(result) + "\n" : render(result, ref, signer, facts));
 
   // CI gate. Without --fail-on the command exits 0 whenever it got a verified
   // answer: reporting a verdict is a success even when the verdict is "rejected",
@@ -240,6 +261,23 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
 }
 
 /**
+ * Which run a cached answer is, from verified facts only: the signed issuedAt,
+ * contentSha256, checker and sandbox image. Undefined when the facts do not
+ * state when it ran and what it covers.
+ * @param {any} facts
+ * @returns {Record<string, string>|undefined}
+ */
+export function verifiedRun(facts) {
+  if (!facts || typeof facts.issuedAt !== "string" || typeof facts.contentSha256 !== "string" || !facts.issuedAt || !facts.contentSha256) return undefined;
+  /** @type {Record<string, string>} */
+  const run = { issuedAt: facts.issuedAt, contentSha256: facts.contentSha256 };
+  if (typeof facts.checker === "string" && facts.checker) run.checker = facts.checker;
+  const image = facts.sandbox && typeof facts.sandbox.image === "string" ? facts.sandbox.image : "";
+  if (image) run.sandboxImage = image;
+  return run;
+}
+
+/**
  * @param {string|string[]|undefined} failOn
  * @returns {string[]}
  */
@@ -247,6 +285,20 @@ export function normaliseGates(failOn) {
   if (!failOn) return [];
   const list = Array.isArray(failOn) ? failOn : String(failOn).split(",");
   return [...new Set(list.map((g) => g.trim()).filter(Boolean))];
+}
+
+const LOAD_CODES = new Set(["load_sent_credentials", "load_read_credentials", "load_tried_network"]);
+
+/**
+ * What the load (one import after install) reached, sent and opened, from the
+ * signed load.observed. Empty lists when the load did not run or saw nothing.
+ * @param {any} facts
+ * @returns {{reached: string[], sent: string[], read: string[]}}
+ */
+export function loadFindings(facts) {
+  const o = facts && facts.load && typeof facts.load === "object" && facts.load.observed && typeof facts.load.observed === "object" ? facts.load.observed : {};
+  const list = (/** @type {any} */ v) => (Array.isArray(v) ? v.map(String) : []);
+  return { reached: [...list(o.dns), ...list(o.network), ...list(o.requests)], sent: list(o.credentialsSent), read: list(o.credentialsRead) };
 }
 
 /**
@@ -267,12 +319,22 @@ export function gateRefusals(gates, facts) {
   // runner's own limits also come with no steps, and until 0.3.1 they passed
   // both gates: a package that could make the checker report one of those got
   // through (2026-10-15).
-  const nothingRuns = steps !== null && steps.length === 0 && facts.reasonCode === "no_install_steps";
   // The steps that ran in its dependency tree, signed (since checker
   // 2026-10-15.6). A package with none of its own can still run something at
   // install through a dependency, as swagger-ui-express does through
   // @scarf/scarf; until 0.7.0 a gate read that as "did not find out".
   const depSteps = facts.dependencies && Array.isArray(facts.dependencies.installSteps) ? facts.dependencies.installSteps.map(String) : [];
+  // The load (checker 2026-10-15): the package imported once after a finished
+  // install, as an application would. What it reached or opened can set the
+  // verdict (load_sent_credentials, load_read_credentials, load_tried_network)
+  // and is signed in load.observed, apart from the install steps' observed.
+  // Until 0.8.3 the gates read only the steps, so a load that sent a decoy
+  // credential passed --fail-on network,credentials when a quiet step ran.
+  const load = loadFindings(facts);
+  // A load runs only after an install that did not fail, so a load_* code with
+  // no steps of its own or in the tree means nothing ran at install.
+  const nothingRuns = steps !== null && steps.length === 0 &&
+    (facts.reasonCode === "no_install_steps" || (LOAD_CODES.has(facts.reasonCode) && depSteps.length === 0));
   for (const gate of gates) {
     switch (gate) {
       case "rejected":
@@ -290,7 +352,9 @@ export function gateRefusals(gates, facts) {
         else if (steps.length) refusals.push(`it runs ${steps.length} install step${steps.length === 1 ? "" : "s"} (${steps.map(sanitize).join(", ")}) and --fail-on install-scripts is set`);
         break;
       case "network": {
-        if (nothingRuns) break; // nothing runs at install, so nothing reached
+        if (load.reached.length) refusals.push(`loading it once after install, as an application would, tried to reach the network (${load.reached.map(sanitize).join(", ")}) and --fail-on network is set`);
+        if (load.sent.length) refusals.push(`loading it once after install tried to send a credential (${load.sent.map(sanitize).join("; ")}) and --fail-on network is set`);
+        if (nothingRuns) break; // nothing runs at install, so the steps reached nothing
         if (steps && steps.length === 0 && depSteps.length === 0) {
           refusals.push(`the check did not find out what runs at install (${sanitize(facts.reasonCode)}), so --fail-on network cannot pass`);
           break;
@@ -304,13 +368,17 @@ export function gateRefusals(gates, facts) {
           refusals.push("the record cannot say what was attempted, so --fail-on network cannot pass");
           break;
         }
-        const reached = [...(Array.isArray(observed.dns) ? observed.dns : []), ...(Array.isArray(observed.network) ? observed.network : [])];
+        // requests: what a step sent to the stand-in network, counted as the
+        // notary counts it in ReachedForNetwork (0.8.3).
+        const reached = [...(Array.isArray(observed.dns) ? observed.dns : []), ...(Array.isArray(observed.network) ? observed.network : []), ...(Array.isArray(observed.requests) ? observed.requests : [])];
         if (reached.length) refusals.push(`it tried to reach the network (${reached.map(sanitize).join(", ")}) and --fail-on network is set`);
         const sent = Array.isArray(observed.credentialsSent) ? observed.credentialsSent : [];
         if (sent.length) refusals.push(`it tried to send a credential (${sent.map(sanitize).join("; ")}) and --fail-on network is set`);
         break;
       }
       case "credentials": {
+        const loadTouched = [...load.sent.map((s) => `sent ${s}`), ...load.read.map((s) => `read ${s}`)];
+        if (loadTouched.length) refusals.push(`loading it once after install handled credentials (${loadTouched.map(sanitize).join("; ")}) and --fail-on credentials is set`);
         if (nothingRuns) break;
         if (typeof facts.checker !== "string" || facts.checker < CREDENTIALS_SINCE) {
           refusals.push(`the record is from checker ${sanitize(facts.checker || "unknown")}, which did not plant decoy credentials, so --fail-on credentials cannot pass`);
@@ -417,18 +485,20 @@ async function fetchKeys(doFetch, keysUrl) {
  * @param {typeof fetch} doFetch
  * @param {{tarball: string, integrity: string, shasum: string}} pkg
  * @param {string} recordSha256
- * @returns {Promise<{ok: true} | {ok: false, error: string}>}
+ * @returns {Promise<{ok: true} | {ok: false, error: string, unreachable?: boolean}>} unreachable: the bytes could not be downloaded here (network or HTTP status), so nothing was compared
  */
 export async function matchTarball(doFetch, pkg, recordSha256) {
   /** @type {Buffer} */
   let bytes;
   try {
     const res = await doFetch(pkg.tarball, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS * 2) });
-    if (!res.ok) return { ok: false, error: `the tarball returned HTTP ${res.status}` };
+    if (!res.ok) return { ok: false, unreachable: true, error: `the tarball returned HTTP ${res.status}` };
     bytes = Buffer.from(await res.arrayBuffer());
   } catch (e) {
-    return { ok: false, error: `could not download the tarball: ${String((e && /** @type {any} */ (e).message) || e)}` };
+    return { ok: false, unreachable: true, error: `could not download the tarball: ${String((e && /** @type {any} */ (e).message) || e)}` };
   }
+  // Read, and over what the notary reads: not the bytes the record is about,
+  // so this stays a mismatch (exit 4), not a non-answer.
   if (bytes.length > MAX_TARBALL_BYTES) return { ok: false, error: "the tarball is larger than the notary reads" };
   const sriOk = pkg.integrity ? sriMatches(pkg.integrity, bytes) : !!pkg.shasum && pkg.shasum === createHash("sha1").update(bytes).digest("hex");
   const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -524,9 +594,10 @@ export function sanitize(text) {
  * @param {any} result
  * @param {string} artifactRef
  * @param {{keyId: string, status: string}|null} signer the key the record verified under, if it was verified
+ * @param {any} [facts] the verified signed facts, when the record verified
  * @returns {string}
  */
-function render(result, artifactRef, signer) {
+function render(result, artifactRef, signer, facts) {
   const lines = [`Kenwea notary — ${sanitize(artifactRef)}`, ""];
   if (result.checked === false) {
     lines.push(`  NOT CHECKED  ${sanitize(result.reason ?? "unknown")}`);
@@ -540,7 +611,8 @@ function render(result, artifactRef, signer) {
   if (result.verdictReason) lines.push(`  why         ${sanitize(result.verdictReason)}`);
   // Only after the record verified: the list is read from its signed fields.
   if (signer && Array.isArray(result.oddFields)) {
-    lines.push(`  look at     ${result.oddFields.length ? `${result.oddFields.length}: ${result.oddFields.map(sanitize).join("; ")}` : "nothing else in the record"}`);
+    const rule = `rule ${sanitize(result.oddRule ?? ODD_RULE)}`;
+    lines.push(`  look at     ${result.oddFields.length ? `${result.oddFields.length} (${rule}): ${result.oddFields.map(sanitize).join("; ")}` : `nothing else in the record (${rule})`}`);
   }
   lines.push(`  sha256      ${sanitize(result.contentSha256 ?? "-")}`);
   lines.push(`  size        ${sanitize(result.contentSizeBytes ?? "-")} bytes`);
@@ -556,6 +628,15 @@ function render(result, artifactRef, signer) {
     if (Array.isArray(observed.credentialsRead) && observed.credentialsRead.length) lines.push(`  read creds  ${observed.credentialsRead.map(sanitize).join(", ")} (decoys)`);
     if (Array.isArray(observed.credentialsSent) && observed.credentialsSent.length) lines.push(`  SENT creds  ${observed.credentialsSent.map(sanitize).join("; ")} (decoys)`);
   }
+  // What the load did (one import after install), from the verified record when
+  // there is one (0.8.3). Until then only the verdict's sentence mentioned it.
+  const loaded = signer && facts && facts.load && typeof facts.load === "object" ? facts.load : result.onLoad;
+  if (loaded && typeof loaded === "object" && loaded.ran && loaded.observed && typeof loaded.observed === "object") {
+    const { reached, sent, read } = loadFindings({ load: loaded });
+    lines.push(`  on load     reached ${reached.length ? reached.map(sanitize).join(", ") : "nothing"}${loaded.observed.truncated ? " (trace cut, may be incomplete)" : ""}`);
+    if (read.length) lines.push(`  load read   ${read.map(sanitize).join(", ")} (decoys)`);
+    if (sent.length) lines.push(`  load SENT   ${sent.map(sanitize).join("; ")} (decoys)`);
+  }
   lines.push(`  executed    ${result.ran ? `yes (${sanitize(result.executable)})` : `no${result.notRunReason ? ` — ${sanitize(result.notRunReason)}` : ""}`}`);
   if (result.ran) lines.push(`  exit code   ${sanitize(result.exitCode)}`);
   for (const [label, key] of [["secrets", "secretHits"], ["danger", "dangerHits"]]) {
@@ -567,7 +648,15 @@ function render(result, artifactRef, signer) {
     for (const line of sanitize(result.output).split("\n").slice(0, 20)) lines.push(`    ${line}`);
   }
   if (result.attestation) lines.push("", `  ${sanitize(result.attestation)}`);
-  if (result.cached) lines.push("", "  cached      the record issued for these bytes earlier; nothing was run again");
+  if (result.cached) {
+    // When the run was and which bytes it covers, from the verified record
+    // only (0.8.2): the server's cachedRun sits beside the signature, not in it.
+    const at = signer && facts && typeof facts.issuedAt === "string" ? facts.issuedAt : "";
+    const sha = signer && facts && typeof facts.contentSha256 === "string" ? facts.contentSha256 : "";
+    lines.push("", at && sha
+      ? `  cached      the run signed at ${sanitize(at)} over sha256 ${sanitize(sha)}; nothing was run again`
+      : "  cached      the record issued for these bytes earlier; nothing was run again");
+  }
   const since = result.sincePrevious;
   if (since && typeof since === "object" && since.summary) {
     lines.push("", `  since ${sanitize(since.previous)}${" ".repeat(Math.max(1, 6 - String(since.previous).length))}${sanitize(since.summary)}`);

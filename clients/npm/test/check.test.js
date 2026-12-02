@@ -511,3 +511,151 @@ test("a record page is printed only when it is a kenwea.com record", async () =>
   }
   assert.equal(recordPage({}), "");
 });
+
+// --- the look at rule (0.8.2) and which run a cached answer is ---
+
+const ODD_FACTS = {
+  phases: [{ name: "installSteps", status: "completed" }, { name: "load", status: "failed", cause: "it exited 1; many libraries need configuration" }],
+  observed: { dns: [], network: [], programs: ["node"], missing: ["git"], truncated: false },
+};
+
+test("the look at line and the JSON name the rule that counted", async () => {
+  const { out } = await check(record(ODD_FACTS));
+  assert.match(out, /look at {5}2 \(rule odd-1\): load failed \(it exited 1\); a step looked for git and did not find it/);
+  const { out: clean } = await check(record({ phases: [{ name: "load", status: "completed" }] }));
+  assert.match(clean, /look at {5}nothing else in the record \(rule odd-1\)/);
+  const { out: json } = await check(record(ODD_FACTS), { json: true });
+  const parsed = JSON.parse(json);
+  assert.equal(parsed.oddRule, "odd-1");
+  assert.equal(parsed.oddFields.length, 2);
+});
+
+test("a cached answer says when its verified run was signed and which sha256 it covers", async () => {
+  const sha = "cd".repeat(32);
+  // The unsigned issuedAt and cachedRun disagree on purpose: only the verified
+  // facts are printed. (An unsigned contentSha256 that disagrees fails
+  // verification outright, which an earlier test covers.)
+  const r = record({ issuedAt: "2026-11-14T10:00:00Z", contentSha256: sha },
+    { unsigned: { cached: true, issuedAt: "1999-01-01T00:00:00Z", cachedRun: { issuedAt: "1999-01-01T00:00:00Z", contentSha256: "ee".repeat(32) } } });
+  const { out } = await check(r);
+  assert.match(out, new RegExp(`cached {6}the run signed at 2026-11-14T10:00:00Z over sha256 ${sha}; nothing was run again`));
+  // Not verified (--no-verify): no time or hash is claimed for the run.
+  const { out: unverified } = await check(r, { verify: false });
+  assert.match(unverified, /cached {6}the record issued for these bytes earlier; nothing was run again/);
+  assert.doesNotMatch(unverified, /run signed at/);
+  // --json: the server's cachedRun is replaced by the verified one, and with
+  // --no-verify none is passed on and no rule is named.
+  const { out: json } = await check(r, { json: true });
+  assert.deepEqual(JSON.parse(json).cachedRun, { issuedAt: "2026-11-14T10:00:00Z", contentSha256: sha });
+  const { out: rawJson } = await check(r, { json: true, verify: false });
+  const raw = JSON.parse(rawJson);
+  assert.equal(raw.cachedRun, undefined, "an unverified cachedRun must not reach --json");
+  assert.equal(raw.oddRule, undefined, "odd-1 reads the signed payload; an unverified count names no rule");
+  assert.match(raw.oddNote, /not verified/);
+  // A record that does not verify passes no cachedRun on either.
+  const tampered = structuredClone(r);
+  tampered.signedAttestation.payload = tampered.signedAttestation.payload.replace('"approved"', '"rejected"');
+  const { out: badJson } = await check(tampered, { json: true });
+  assert.equal(JSON.parse(badJson).cachedRun, undefined);
+  // Not cached: no cached line at all.
+  const { out: fresh } = await check(record({ issuedAt: "2026-11-14T10:00:00Z" }));
+  assert.doesNotMatch(fresh, /cached {6}/);
+});
+
+// --- the load (0.8.3) ---
+// Since checker 2026-10-15 the package is imported once after its install, and
+// what that import reached or opened is signed in load.observed and can set the
+// verdict. The fixtures are real @kenwea/mcp 0.8.2 --json results from
+// 2026-11-23: whose@0.0.1 (load_sent_credentials, rejected), npm-name@8.1.1
+// (load_read_credentials) and electron@45.4.1 (load_tried_network).
+const { readFileSync } = await import("node:fs");
+const realFacts = (/** @type {string} */ name) =>
+  JSON.parse(JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8")).signedAttestation.payload);
+const WHOSE = realFacts("load-whose.json");
+const NPM_NAME = realFacts("load-npm-name.json");
+const ELECTRON = realFacts("load-electron.json");
+// The real facts, to be signed again with the test key (record() adds its own keyId).
+const resign = (/** @type {any} */ { keyId, ...rest }) => rest;
+const QUIET_STEP = { network: [], dns: [], programs: ["node"], missing: [], truncated: false };
+
+test("real load records: the network and credentials gates read what the load did", () => {
+  assert.equal(WHOSE.reasonCode, "load_sent_credentials");
+  assert.match(gateRefusals(["network"], WHOSE).join(), /loading it once after install tried to send a credential \(npm token in a request to registry\.npmjs\.org\)/);
+  assert.match(gateRefusals(["credentials"], WHOSE).join(), /loading it once after install handled credentials \(sent npm token/);
+  assert.deepEqual(gateRefusals(["install-scripts"], WHOSE), [], "nothing of its own runs at install");
+  assert.match(gateRefusals(["rejected"], WHOSE).join(), /verdict "rejected"/);
+
+  assert.equal(NPM_NAME.reasonCode, "load_read_credentials");
+  assert.match(gateRefusals(["credentials"], NPM_NAME).join(), /read ~\/\.npmrc \(npm token\)/);
+  assert.deepEqual(gateRefusals(["network"], NPM_NAME), [], "it opened a file and reached nothing");
+
+  assert.equal(ELECTRON.reasonCode, "load_tried_network");
+  assert.match(gateRefusals(["network"], ELECTRON).join(), /tried to reach the network \(github\.com, GET https:\/\/github\.com\/electron/);
+  assert.deepEqual(gateRefusals(["credentials"], ELECTRON), [], "it touched no credential");
+});
+
+test("a load that sent a decoy fails the gates even when a quiet install step ran", () => {
+  const facts = {
+    checker: "2026-11-14.2", verdict: "rejected", reasonCode: "load_sent_credentials", level: "sends_credentials", installSteps: ["postinstall"],
+    observed: QUIET_STEP, load: WHOSE.load,
+  };
+  assert.match(gateRefusals(["network"], facts).join(), /loading it once after install tried to send a credential/);
+  assert.match(gateRefusals(["credentials"], facts).join(), /loading it once after install handled credentials/);
+  // Before 0.8.3 both passed: only observed, the install step's trace, was read.
+  assert.equal(gateRefusals(["network", "credentials"], { ...facts, load: undefined }).length, 0);
+});
+
+test("permit: a quiet load passes the network and credentials gates", () => {
+  const quietLoad = { ran: true, exitCode: 0, observed: QUIET_STEP };
+  const withStep = { checker: "2026-11-14.2", verdict: "approved", reasonCode: "ran_ok", level: "quiet", installSteps: ["postinstall"], observed: QUIET_STEP, load: quietLoad };
+  assert.deepEqual(gateRefusals(["network", "credentials"], withStep), []);
+  const nothing = { checker: "2026-11-14.2", verdict: "manual_review", reasonCode: "no_install_steps", level: "nothing_runs", installSteps: [], load: quietLoad };
+  assert.deepEqual(gateRefusals(["network", "credentials", "install-scripts"], nothing), []);
+  assert.deepEqual(gateRefusals(["network"], { ...nothing, load: { ran: false, exitCode: 0 } }), [], "a load that did not run is not a finding");
+});
+
+test("the text output says what the load reached and sent, from the verified record", async () => {
+  const { res, out } = await checkPackage(record({ ...resign(WHOSE), artifactRef: TARBALL_URL, contentSha256: SHA256 }), {}, { failOn: ["network"] });
+  assert.equal(res.code, EXIT.GATE);
+  assert.match(out, /on load     reached registry\.npmjs\.org, PUT https:\/\/registry\.npmjs\.org\/about/);
+  assert.match(out, /load SENT   npm token in a request to registry\.npmjs\.org \(decoys\)/);
+  const read = await checkPackage(record({ ...resign(NPM_NAME), artifactRef: TARBALL_URL, contentSha256: SHA256 }));
+  assert.match(read.out, /on load     reached nothing/);
+  assert.match(read.out, /load read   ~\/\.npmrc \(npm token\) \(decoys\)/);
+});
+
+// --- a tarball that cannot be read is no answer (0.8.3) ---
+test("a tarball download that fails is no answer (exit 3), not a record that did not verify", async () => {
+  const facts = record({ artifactRef: TARBALL_URL, contentSha256: SHA256, installSteps: [] });
+  const missing = await checkPackage(facts, { tarball: undefined });
+  assert.equal(missing.res.code, EXIT.NO_ANSWER, missing.err);
+  assert.match(missing.err, /the tarball could not be read here.*HTTP 404/);
+  assert.doesNotMatch(missing.err, /not about the bytes/);
+
+  const { matchTarball } = await import("../src/check.js");
+  const thrown = await matchTarball(async () => { throw new Error("getaddrinfo ENOTFOUND registry.npmjs.org"); }, { tarball: TARBALL_URL, integrity: "", shasum: "x" }, SHA256);
+  assert.deepEqual(thrown, { ok: false, unreachable: true, error: "could not download the tarball: getaddrinfo ENOTFOUND registry.npmjs.org" });
+  const http = /** @type {any} */ (await matchTarball(async () => new Response("", { status: 503 }), { tarball: TARBALL_URL, integrity: "", shasum: "x" }, SHA256));
+  assert.equal(http.unreachable, true);
+  const big = /** @type {any} */ (await matchTarball(async () => new Response(Buffer.alloc(32 * 1024 * 1024 + 1)), { tarball: TARBALL_URL, integrity: "", shasum: "x" }, SHA256));
+  assert.equal(big.unreachable, undefined, "read, and over what the notary reads: a mismatch, exit 4");
+  assert.match(big.error, /larger than the notary reads/);
+});
+
+test("a tarball that was read and does not match is still exit 4", async () => {
+  const other = await checkPackage(record({ artifactRef: TARBALL_URL, contentSha256: "cd".repeat(32) }));
+  assert.equal(other.res.code, EXIT.UNVERIFIED);
+  const { matchTarball } = await import("../src/check.js");
+  const r = /** @type {any} */ (await matchTarball(async () => new Response(BYTES), { tarball: TARBALL_URL, integrity: "sha512-AAAA", shasum: "" }, SHA256));
+  assert.equal(r.ok, false);
+  assert.equal(r.unreachable, undefined, "a mismatch is never a non-answer");
+});
+
+// 0.8.3: what an install step sent to the stand-in network counts as reaching
+// the network, as the notary's ReachedForNetwork counts it.
+test("network: an install step's requests to the stand-in network fail the gate; none pass it", () => {
+  const base = { checker: "2026-11-14.2", verdict: "manual_review", reasonCode: "ran_tried_network", installSteps: ["postinstall"] };
+  const quiet = { network: [], dns: [], programs: ["node"], missing: [], truncated: false };
+  assert.match(gateRefusals(["network"], { ...base, observed: { ...quiet, requests: ["GET http://198.51.100.7/x (120 bytes sent)"] } }).join(), /tried to reach the network \(GET http:\/\/198\.51\.100\.7\/x \(120 bytes sent\)\)/);
+  assert.deepEqual(gateRefusals(["network"], { ...base, reasonCode: "ran_ok", verdict: "approved", observed: { ...quiet, requests: [] } }), []);
+});

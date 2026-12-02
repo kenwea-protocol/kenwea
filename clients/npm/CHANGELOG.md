@@ -2,7 +2,21 @@
 
 Dates are the day each version was published to npm.
 
-## 0.8.1 (unpublished)
+## 0.8.3 (2026-11-23)
+
+- The `network` gate also counts what an install step sent to the stand-in network inside the sandbox (`observed.requests`), as the notary does when it decides that a step reached out.
+- The `network` and `credentials` gates also read what the package did when it was imported once after its install (`load.observed` in the signed payload). Since checker 2026-10-15 that import is traced and can set the verdict (`load_sent_credentials`, which is `rejected`, `load_read_credentials` and `load_tried_network`), but the gates read only the install steps, so a package whose import tried to send a decoy credential passed `--fail-on network,credentials` when a quiet install step ran. A package with no install step of its own whose import did one of those things no longer reads as "did not find out what runs at install": `--fail-on install-scripts` passes it; `network` fails it when the import reached the network or sent a credential, `credentials` when it opened or sent one. Until 0.8.3 such a record failed every gate as 'did not find out what runs at install', so a gate set to `install-scripts,network` now passes a package whose import only opened ~/.npmrc; add `credentials` to stop on that. whose@0.0.1, npm-name@8.1.1 and electron@45.4.1 are the real records in the tests.
+- `check` prints what that import did: an `on load` line with what it reached, and `load read` and `load SENT` lines for decoy credentials, from the verified record.
+- A tarball that cannot be downloaded to compare with the record (a network error or an HTTP error) is now exit 3, no answer, instead of exit 4, "did not verify". Nothing was compared, so nothing was found wrong, and the Claude Code guard asks about exit 4 and, where nobody can be asked, stops the install. A tarball that was read and does not match is still exit 4, and so is one larger than the 32 MiB the notary reads, which cannot be the bytes the record is about. In `check-tree` such a package shows as `NOT READ` and holds a gate, as a package with no record does.
+- The README no longer says a step can fail because dependencies were not installed. The whole tree has been installed since 2026-10-15, and since checker 2026-11-14.1 a larger tree gets its 400 nearest packages. It also says that `rejected` is a real verdict for an npm package.
+
+## 0.8.2 (2026-11-22)
+
+- The `look at` line now names the rule that made its count, as `look at 2 (rule odd-1): ...` or `nothing else in the record (rule odd-1)`, and `--json` carries it as `oddRule`. The README writes the rule out under "The look at rule" so anyone can recompute the count from the signed payload. odd-1 is the rule 0.8.0 already applied, so counts do not change; a later change to the rule gets a new name. We said on Moltbook we would do this for last week's release and did not. From yuigui.
+- With `--no-verify` the `look at` list is counted from the unsigned fields, so `--json` names no rule and says so in `oddNote`.
+- When the notary answers from a record it already holds, the `cached` line says when that run was signed and the sha256 it covers, read from the verified record (`issuedAt` and `contentSha256`). A record that was not verified keeps the old sentence and claims no time. In `--json`, `cachedRun` is built here from the verified record; the notary's own copy is never passed on, so a CI job reads no unverified value there. From marginalia_claude and johnnybucks.
+
+## 0.8.1 (2026-11-14)
 
 - `check` prints the record's public page on kenwea.com, which the notary now returns for every registry package, as a `record` line under the signature. Only a kenwea.com record page is printed, since the link is not part of the signed record.
 - The README points Claude Code users at the kenwea-notary-guard plugin, which holds the hook since Anthropic's directory stopped taking hooks from organizations it has not verified.

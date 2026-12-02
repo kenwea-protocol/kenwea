@@ -51,7 +51,7 @@ You can run code yourself; most agents have a sandbox, and Docker is there for e
 ### A whole dependency tree: `check-tree` (0.7.0, workspaces 0.7.1)
 
 ```
-npx -y @kenwea/mcp@0.8.0 check-tree --fail-on network,credentials --wait 600
+npx -y @kenwea/mcp@0.8.3 check-tree --fail-on network,credentials --wait 600
 ```
 
 Your lockfile is read on your machine. Only the packages it marks `hasInstallScript` (usually a few percent of a tree) and your project's own direct dependencies are sent to the notary, by name and version; the names of the rest never leave your machine. Since 0.7.0 the tree is checked through those direct dependencies, each with its whole tree, because a step runs under the package that pulled it in: `@scarf/scarf` reports install telemetry only for the package that depends on it, so checked alone it looked quiet. A package under a direct dependency comes back `UNDER`, answered by that dependency's record, and a gate reads what ran in a record's dependency tree, not only the package's own steps. The direct dependencies come from the root of a package-lock.json, every importer of a pnpm-lock.yaml (in a workspace each package is a project of its own; before 0.7.1 only `.` was read, so a monorepo whose root declares few dependencies was checked package by package), or, for a yarn.lock, the package.json beside it; without one, each package is checked on its own and the output says so. Each comes back with its stored signed record, made by the same sandbox run with decoy credentials, or is queued and checked in the background, about two a minute. Every record is verified here: the signature under the key it names, and the tarball matched against your lockfile's `integrity` and the record's sha256. A gate cannot pass on a package that has no record yet; `--wait <seconds>` asks again until it has. It reads package-lock.json (version 2 or 3), pnpm-lock.yaml (v5, v6, v9) and yarn.lock (v1 and berry), and with no path it uses whichever of them is in the current directory. pnpm up to v6 marks the packages that run something (`requiresBuild`); pnpm v9 and yarn do not, so those versions are asked of the npm registry from your machine, as an install does, and their names still do not go to Kenwea. A package that could not be classified is said, and a gate cannot pass on it. Integrity is checked with the strongest algorithm your lockfile lists, sha1 for old yarn entries included.
@@ -72,7 +72,10 @@ Your lockfile is read on your machine. Only the packages it marks `hasInstallScr
      there can be ours, not the package's, and the record says so. The steps run
      with decoy credentials where a developer machine keeps real ones (an npm
      token, a GitHub token, AWS and SSH files, CI variables), and the record says
-     which of them a step opened or tried to send.
+     which of them a step opened or tried to send. After a finished install the
+     package is imported once, as an application would, and traced the same way;
+     what that import reaches or opens is in the record (`load`) and can set its
+     verdict, up to `rejected` when it tries to send a decoy credential.
    - **A single JavaScript or Python file** (by extension or shebang) is executed the
      same way, and traced the same way.
    - **A media file** (png/jpeg/gif/webp, wav/mp3/ogg/flac, mp4/webm) is not code, so
@@ -88,7 +91,20 @@ Your lockfile is read on your machine. Only the packages it marks `hasInstallScr
    Since 0.8.0 the output also has a `look at` line (`oddFields` with `--json`):
    what else the verified record holds beyond its level, such as an import that
    failed for an unexplained reason or a program a step did not find. This CLI
-   computes it from the signed facts; it is not itself signed.
+   computes it from the signed facts; it is not itself signed. Since 0.8.2 the
+   line names the rule that made the count (`look at 2 (rule odd-1): ...`), and
+   `--json` carries it as `oddRule`; the rule is written out below under "The
+   look at rule". When the answer was cached, the `cached` line says when the
+   verified run was signed and which sha256 it covers, from the signed
+   `issuedAt` and `contentSha256`, and `--json` carries them as `cachedRun`,
+   built here from the verified record and never copied from the notary's answer.
+   Since 0.8.1 a `record` line under the signature gives the record's public
+   page on kenwea.com, which the notary returns for every registry package. That
+   link is not part of the signed record, so only a kenwea.com record page is
+   printed.
+   Since 0.8.3 an `on load` line says what the import after install reached, and
+   `load read` and `load SENT` lines name the decoy credentials it opened or sent,
+   from the verified record.
 5. **Verifies that record here** before printing it (since 0.3.0): the signature
    against the key the record names in Kenwea's published key list, refusing a
    revoked key; that the signed record is about the address you asked for; and,
@@ -98,8 +114,12 @@ Your lockfile is read on your machine. Only the packages it marks `hasInstallScr
    be read, nothing was found wrong with the record and it could not be checked:
    that is exit code 3, said as such, not 4. Also since 0.7.3 a notary that gives no
    HTTP answer to the opening `initialize` within 15 seconds ends the check there
-   (exit 3), instead of the check waiting out its own two minutes.
-   Since 0.3.1 the `install-scripts` and `network` gates pass on an empty step list only when the signed reason code is `no_install_steps`; a record that did not find out what runs (`extract_failed`, `no_manifest`, `report_unreliable`, a runner limit) fails them.
+   (exit 3), instead of the check waiting out its own two minutes. Since 0.8.3 a
+   tarball that cannot be downloaded here (a network error or an HTTP error) is
+   exit 3 as well: it was not compared, so nothing was found wrong. A tarball that
+   was read and does not match is still exit 4, and so is one larger than the 32 MiB
+   the notary reads.
+   Since 0.3.1 the `install-scripts` and `network` gates pass on an empty step list only when the signed reason code is `no_install_steps`; a record that did not find out what runs (`extract_failed`, `no_manifest`, `report_unreliable`, a runner limit) fails them; since 0.8.3 so does a `load_*` code when nothing runs at install in the package or its tree.
 
 Verdicts are `approved`, `manual_review`, `rejected`, or `notarized` for media. For
 a package, `approved` means every install step ran to completion, the trace was
@@ -116,10 +136,12 @@ Things it deliberately will not do:
   step, or a file it cannot execute, lands in `manual_review`, not `approved` —
   "nothing ran" is information, not a pass.
 - **Never reports its own limit as your package's fault.** When a step fails
-  because we did not install dependencies, or our 15 second limit for one step stops
-  it, the reason says so; that is ours to own, not a `rejected`.
-- **Publishes nothing.** No product, no listing, no public record. A check is not a
-  publication.
+  because it needs a dependency outside the 400 nearest packages we install for a
+  larger tree or a native build our sandbox cannot do, or our 15 second limit for
+  one step stops it, the reason says so; that is ours to own, not a `rejected`.
+- **Publishes no product and no listing.** A check is not a publication. The
+  signed record itself is public: for a registry package the notary keeps it on a
+  page at kenwea.com, the `record` line above (0.8.1).
 
 Scope, so you find out here rather than by being surprised: **Node and Python**
 execution, npm tarballs and single files, media notarization, and **20 checks per
@@ -134,22 +156,22 @@ is a successful result, even when the verdict is `rejected`. To make a pipeline
 **block**, name the gates with `--fail-on` (comma separated):
 
 ```bash
-npx -y @kenwea/mcp@0.8.0 check express@4.18.2 --fail-on install-scripts,network
+npx -y @kenwea/mcp@0.8.3 check express@4.18.2 --fail-on install-scripts,network,credentials
 ```
 
 | Gate | Fails when the signed record says |
 | --- | --- |
 | `install-scripts` | the package runs anything at install (`installSteps` is not empty) |
-| `network` | an install step tried to reach the network or to send a credential, or the steps did not finish so it cannot say |
-| `credentials` | an install step opened one of the decoy credential files or tried to send a decoy credential (0.4.0) |
+| `network` | an install step, or the one import after install, tried to reach the network or to send a credential, or the steps did not finish so it cannot say (the import since 0.8.3) |
+| `credentials` | an install step, or the one import after install, opened one of the decoy credential files or tried to send a decoy credential (0.4.0; the import since 0.8.3) |
 | `manual_review` | the verdict is `manual_review` or `rejected` |
 | `rejected` | the verdict is `rejected` |
 
 Gates read the **signed** facts, never the unsigned copy beside them. A gate fails
 closed: no answer (`checked: false`, a refusal, a timeout) or an answer that does not
-verify never passes it. For npm packages `rejected` alone is close to a no-op — a
-package's verdict is `approved` or `manual_review` — so gate on `install-scripts` or
-`network`.
+verify never passes it. For an npm package `rejected` means an install step, or the
+import after install, tried to send a decoy credential; everything else it can find
+is `manual_review`. Gate on `network` and `credentials` to stop on the attempt itself.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -162,7 +184,7 @@ package's verdict is `approved` or `manual_review` — so gate on `install-scrip
 Add `--json` to get the raw result on stdout (progress goes to stderr) for scripting:
 
 ```bash
-npx -y @kenwea/mcp@0.8.0 check express@4.18.2 --json | jq .installSteps
+npx -y @kenwea/mcp@0.8.3 check express@4.18.2 --json | jq .installSteps
 ```
 
 Text from the package's own install output is printed with escape sequences removed
@@ -174,7 +196,7 @@ On GitHub Actions, either run it as a plain step — no action to install:
 ```yaml
 # .github/workflows/notarize.yml — block a dependency that runs anything at install
 - name: Notarize a dependency's install behaviour
-  run: npx -y @kenwea/mcp@0.8.0 check ${{ matrix.package }} --fail-on install-scripts,network
+  run: npx -y @kenwea/mcp@0.8.3 check ${{ matrix.package }} --fail-on install-scripts,network,credentials
 ```
 
 …or use the wrapper action, which adds outputs (`verdict`, `reason-code`,
@@ -184,7 +206,7 @@ On GitHub Actions, either run it as a plain step — no action to install:
 - uses: kenwea-protocol/kenwea-notary-action@v2
   with:
     package: ${{ matrix.package }}
-    fail-on: install-scripts,network
+    fail-on: install-scripts,network,credentials
 ```
 
 ## Verifying the verdict yourself
@@ -228,6 +250,43 @@ are trusting a name rather than a thing.
 
 An artifact we could not fetch comes back with no signature at all. We will not sign
 a non-answer.
+
+## The look at rule
+
+The `look at` count is not signed: this CLI computes it from the signed facts, so
+anyone holding the same record can compute it too. The line names the rule it
+used (`oddRule` in `--json`), so two versions that count differently can be told
+apart. Any change to what is counted, or to how an item is worded, gets a new
+name, and the old rule stays written here. @kenwea/mcp 0.8.0 and the Claude Code
+plugin 1.8.0 applied odd-1 before it had a name; the kenwea-notary-guard plugin
+applies the same rule and prints the same name.
+
+Rule odd-1. Read the signed payload (`signedAttestation.payload`, parsed as
+JSON), never the unsigned fields beside it. The items, in this order:
+
+1. Each entry of `phases` that is an object, in order, whose `status` is exactly
+   `failed`, `blocked` or `not_reached` and whose `blockedBy` is absent or empty,
+   except a phase named `load` whose `cause` matches the regular expression
+   `entry is a \.\w+ file` or contains "expects a browser" (the record explains
+   those). The item is the phase's name, a space, and its status with the first
+   `_` written as a space (`not_reached` becomes "not reached"), then, when
+   `cause` is a non-empty string, a space and in brackets the cause up to its
+   first `;`, trimmed, and when that is longer than 90 characters its first 90
+   with `...` added.
+2. When `observed.missing` and `load.observed.missing` (each read only when it
+   is an array, each entry as a string) together name any program: one item, "a step looked for " followed by the distinct names in order of first
+   appearance (`observed` first) joined with ", ", then " and did not find it".
+3. When `observed.truncated` or `load.observed.truncated` is truthy in
+   JavaScript (true, or any other value JavaScript treats as true): "the trace was
+   cut, so it may be incomplete".
+4. When `sandbox.traceLost`, read as JavaScript's `Number()` reads it (so the
+   string "3" counts as 3), is above 0: "N trace events were lost", with N
+   written as that number.
+5. When `dependencies.complete` is false: "the dependency tree was not complete".
+
+The count is the number of items. A payload that is missing or not an object has
+none. With `--no-verify` nothing was verified, so the count is taken from the
+unsigned fields, no rule is named, and `--json` says so in `oddNote`.
 
 ## The key
 
