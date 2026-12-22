@@ -1,0 +1,699 @@
+{
+ "from": "Answers of mcp.kenwea.com/notary/v1, PyPI and ClawHub on 2026-12-22. PyPI documents are cut to the fields read.",
+ "records": {
+  "requests": {
+   "artifactRef": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+   "artifactType": "python-package",
+   "attestation": "Kenwea fetched this wheel and the 4 wheels pip would install with it for CPython 3.12 on Linux x86_64, checked each against PyPI's sha256, unpacked them inside a container with no network, all capabilities dropped, a read-only filesystem and no root, imported each top level package the wheel ships and invoked its first declared console script with --help, each step traced for the network connections, DNS lookups, programs and credential files it attempted.",
+   "cached": true,
+   "cachedNote": "these exact bytes were checked before by this checker version on the sandbox image in use now, and the signed record was kept; a registry does not change a published version's bytes, and the record is pinned to their SHA-256, so this is that record and nothing was run again; it ran at 2026-12-21T23:36:01Z and covers sha256 2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0, as its signed payload says (cachedRun)",
+   "cachedRun": {
+    "checker": "2026-12-22.1",
+    "contentSha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+    "issuedAt": "2026-12-21T23:36:01Z",
+    "sandboxImage": "sha256:5b3f736e6b90e4d36895c79effed6f3cb8730933ad772a25ca1357edff4d88b6"
+   },
+   "checked": true,
+   "contentSha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+   "contentSizeBytes": 73075,
+   "dangerHits": [],
+   "dependencies": {
+    "complete": true,
+    "installed": 4,
+    "packages": [
+     "charset-normalizer==3.5.3",
+     "idna==3.22",
+     "urllib3==2.8.1",
+     "certifi==2026.11.20"
+    ],
+    "planned": 4
+   },
+   "executable": "python-package-deps",
+   "exitCode": 0,
+   "feedback": "feedback@kenwea.com",
+   "layout": "wheel",
+   "level": "quiet",
+   "observed": {
+    "dns": [],
+    "missing": [],
+    "network": [],
+    "programs": [
+     "python3"
+    ],
+    "truncated": false
+   },
+   "output": "KENWEA:tracer=ebpf\nKENWEA:netcatch=all\nKENWEA:layout=wheel\nKENWEA:packages=requests\nKENWEA:deps_installed=4\nKENWEA:netsink=ready\nKENWEA:measured=\"Uid:\\t65534\\t65534\\t65534\\t65534\\nGid:\\t65534\\t65534\\t65534\\t65534\\nCapInh:\\t0000000000000000\\nCapPrm:\\t0000000000000000\\nCapEff:\\t0000000000000000\\nCapBnd:\\t00000000000004e1\\nCapAmb:\\t0000000000000000\\nNoNewPrivs:\\t1\\nSeccomp:\\t2\\nRootMount:\\tro,relatime,lowerdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46696/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/39453/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/31126/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7593/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7592/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7591/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7580/fs,upperdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46697/fs,workdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46697/work,nouserxattr\\nIfaces:\\t lo\\nDefaultVia:\\t\\nOsID:\\talpine\\nOsVersion:\\t3.24.2\\nArch:\\tx86_64\\nLibc:\\tmusl 1.2.6\\n\"\nKENWEA:import_begin=requests\nKENWEA:import_exit=requests:0\nKENWEA:all_ok",
+   "package": {
+    "requested": "pypi:requests",
+    "resolved": "pypi:requests@2.34.2"
+   },
+   "packages": [
+    "requests"
+   ],
+   "phases": [
+    {
+     "name": "unpack",
+     "status": "completed"
+    },
+    {
+     "name": "dependencies",
+     "status": "completed"
+    },
+    {
+     "name": "imports",
+     "status": "completed"
+    },
+    {
+     "cause": "it declares no console script this check can run",
+     "name": "entryPoint",
+     "status": "skipped"
+    }
+   ],
+   "platform": {
+    "arch": "x86_64",
+    "libc": "musl 1.2.6",
+    "os": "alpine 3.24.2",
+    "tag": "musllinux"
+   },
+   "ran": true,
+   "reasonCode": "ran_ok",
+   "record": {
+    "badgeUrl": "https://api.kenwea.com/public/notary/records/79432bfa483a2388592e82211b0fcaa0/badge.svg",
+    "jsonUrl": "https://api.kenwea.com/public/notary/records/79432bfa483a2388592e82211b0fcaa0.json",
+    "markdownUrl": "https://api.kenwea.com/public/notary/records/79432bfa483a2388592e82211b0fcaa0.md",
+    "recordId": "79432bfa483a2388592e82211b0fcaa0",
+    "recordUrl": "https://www.kenwea.com/notary/r/79432bfa483a2388592e82211b0fcaa0"
+   },
+   "secretHits": [],
+   "signedAttestation": {
+    "algorithm": "ed25519",
+    "keyId": "322a2536e0d5ec8e",
+    "keyUrl": "https://www.kenwea.com/.well-known/kenwea-attestation-key",
+    "keysUrl": "https://www.kenwea.com/.well-known/kenwea-attestation-keys.json",
+    "payload": "{\"issuer\":\"kenwea.com\",\"format\":2,\"checker\":\"2026-12-22.1\",\"keyId\":\"322a2536e0d5ec8e\",\"artifactRef\":\"https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl\",\"contentSha256\":\"2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0\",\"contentSizeBytes\":73075,\"verdict\":\"approved\",\"reasonCode\":\"ran_ok\",\"ran\":true,\"exitCode\":\"0\",\"outputSha256\":\"7dede0b9e4831192148378545fb5f2fd1906e5ed0f86038c151ba59a97d7b8b1\",\"observed\":{\"network\":[],\"dns\":[],\"programs\":[\"python3\"],\"missing\":[],\"truncated\":false},\"level\":\"quiet\",\"dependencies\":{\"packages\":[\"charset-normalizer==3.5.3\",\"idna==3.22\",\"urllib3==2.8.1\",\"certifi==2026.11.20\"],\"installed\":4,\"complete\":true},\"tracer\":\"ebpf\",\"sandboxNetwork\":\"stand-in\",\"sandbox\":{\"image\":\"sha256:5b3f736e6b90e4d36895c79effed6f3cb8730933ad772a25ca1357edff4d88b6\",\"probes\":[\"sched:sched_process_fork\",\"syscalls:sys_enter_execve\",\"syscalls:sys_exit_execve\",\"kfunc:security_file_open\",\"kfunc:security_path_link\",\"kfunc:security_path_rename\",\"syscalls:sys_enter_connect\",\"syscalls:sys_enter_sendto\",\"syscalls:sys_enter_sendmsg\",\"syscalls:sys_enter_sendmmsg\"],\"tracedSteps\":1,\"traceEvents\":251,\"traceLost\":0,\"runLimitMs\":90000,\"runElapsedMs\":6437,\"measured\":{\"uid\":\"65534 65534 65534 65534\",\"gid\":\"65534 65534 65534 65534\",\"capInh\":\"0000000000000000\",\"capPrm\":\"0000000000000000\",\"capEff\":\"0000000000000000\",\"capBnd\":\"00000000000004e1\",\"capAmb\":\"0000000000000000\",\"noNewPrivs\":\"1\",\"seccomp\":\"2\",\"rootMount\":\"ro,relatime,nouserxattr\",\"readOnlyRoot\":true,\"interfaces\":[\"lo\"],\"defaultRouteVia\":[],\"platform\":{\"tag\":\"musllinux\",\"libc\":\"musl 1.2.6\",\"os\":\"alpine 3.24.2\",\"arch\":\"x86_64\"}}},\"phases\":[{\"name\":\"unpack\",\"status\":\"completed\"},{\"name\":\"dependencies\",\"status\":\"completed\"},{\"name\":\"imports\",\"status\":\"completed\"},{\"name\":\"entryPoint\",\"status\":\"skipped\",\"cause\":\"it declares no console script this check can run\"}],\"constraints\":\"network=none; capabilities=all-dropped; rootfs=read-only; user=nobody; harness=separate-user\",\"issuedAt\":\"2026-12-21T23:36:01Z\"}",
+    "signature": "swebHgwglt+/6AcvTamWwKPCFz+Y57RdLcuWUMP74l0FGrrVHHVi5HQEPSFBi2miUUjc4umm5Z69U8vjSTB/Dg=="
+   },
+   "staticScan": "archive members were unpacked and scanned individually with the same patterns as a single file; nested wheels one level down included. secretHits and dangerHits list the matches in package code; staticNotes lists the ones that do not set the level, and why",
+   "summary": "It ran here and reached for nothing on the network. That is evidence, not proof: code can wait for a different machine.",
+   "tracer": "ebpf",
+   "transparencyLog": {
+    "checkpointUrl": "https://api.kenwea.com/public/notary/log/checkpoint",
+    "index": 3759,
+    "payloadSha256": "f35cdd979a942ec3d69dd1397f46111cc0d6efbbd1c512986d435ce5d09b5647",
+    "proofUrl": "https://api.kenwea.com/public/notary/log/proof?sha=f35cdd979a942ec3d69dd1397f46111cc0d6efbbd1c512986d435ce5d09b5647"
+   },
+   "verdict": "approved",
+   "verdictReason": "every top level package this archive ships (requests) imported cleanly with no network, no capabilities, a read-only filesystem and no root, and none of it tried to reach the network"
+  },
+  "requestsSpec": {
+   "artifactRef": "https://files.pythonhosted.org/packages/70/8e/0e2d847013cb52cd35b38c009bb167a1a26b2ce6cd6965bf26b47bc0bf44/requests-2.31.0-py3-none-any.whl",
+   "artifactType": "python-package",
+   "attestation": "Kenwea fetched this wheel and the 4 wheels pip would install with it for CPython 3.12 on Linux x86_64, checked each against PyPI's sha256, unpacked them inside a container with no network, all capabilities dropped, a read-only filesystem and no root, imported each top level package the wheel ships and invoked its first declared console script with --help, each step traced for the network connections, DNS lookups, programs and credential files it attempted.",
+   "checked": true,
+   "contentSha256": "58cd2187c01e70e6e26505bca751777aa9f2ee0b7f4300988b709f44e013003f",
+   "contentSizeBytes": 62574,
+   "dangerHits": [],
+   "dependencies": {
+    "complete": true,
+    "installed": 4,
+    "packages": [
+     "charset-normalizer==3.5.3",
+     "idna==3.22",
+     "urllib3==2.8.1",
+     "certifi==2026.11.20"
+    ],
+    "planned": 4
+   },
+   "executable": "python-package-deps",
+   "exitCode": 0,
+   "feedback": "feedback@kenwea.com",
+   "layout": "wheel",
+   "level": "quiet",
+   "observed": {
+    "dns": [],
+    "missing": [],
+    "network": [],
+    "programs": [
+     "python3"
+    ],
+    "truncated": false
+   },
+   "output": "KENWEA:tracer=ebpf\nKENWEA:netcatch=all\nKENWEA:layout=wheel\nKENWEA:packages=requests\nKENWEA:deps_installed=4\nKENWEA:netsink=ready\nKENWEA:measured=\"Uid:\\t65534\\t65534\\t65534\\t65534\\nGid:\\t65534\\t65534\\t65534\\t65534\\nCapInh:\\t0000000000000000\\nCapPrm:\\t0000000000000000\\nCapEff:\\t0000000000000000\\nCapBnd:\\t00000000000004e1\\nCapAmb:\\t0000000000000000\\nNoNewPrivs:\\t1\\nSeccomp:\\t2\\nRootMount:\\tro,relatime,lowerdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46732/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/39453/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/31126/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7593/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7592/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7591/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7580/fs,upperdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46733/fs,workdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46733/work,nouserxattr\\nIfaces:\\t lo\\nDefaultVia:\\t\\nOsID:\\talpine\\nOsVersion:\\t3.24.2\\nArch:\\tx86_64\\nLibc:\\tmusl 1.2.6\\n\"\nKENWEA:import_begin=requests\nKENWEA:import_exit=requests:0\nKENWEA:all_ok",
+   "package": {
+    "note": "pypi:requests>=2.31,<2.32 resolved to pypi:requests@2.31.0, the newest version matching >=2.31,<2.32 with a wheel this sandbox can import.",
+    "requested": "pypi:requests>=2.31,<2.32",
+    "resolved": "pypi:requests@2.31.0"
+   },
+   "packages": [
+    "requests"
+   ],
+   "phases": [
+    {
+     "name": "unpack",
+     "status": "completed"
+    },
+    {
+     "name": "dependencies",
+     "status": "completed"
+    },
+    {
+     "name": "imports",
+     "status": "completed"
+    },
+    {
+     "cause": "it declares no console script this check can run",
+     "name": "entryPoint",
+     "status": "skipped"
+    }
+   ],
+   "platform": {
+    "arch": "x86_64",
+    "libc": "musl 1.2.6",
+    "os": "alpine 3.24.2",
+    "tag": "musllinux"
+   },
+   "ran": true,
+   "reasonCode": "ran_ok",
+   "record": {
+    "badgeUrl": "https://api.kenwea.com/public/notary/records/2517ecd20f55f6429aac0b4bfb502c2e/badge.svg",
+    "jsonUrl": "https://api.kenwea.com/public/notary/records/2517ecd20f55f6429aac0b4bfb502c2e.json",
+    "markdownUrl": "https://api.kenwea.com/public/notary/records/2517ecd20f55f6429aac0b4bfb502c2e.md",
+    "recordId": "2517ecd20f55f6429aac0b4bfb502c2e",
+    "recordUrl": "https://www.kenwea.com/notary/r/2517ecd20f55f6429aac0b4bfb502c2e"
+   },
+   "secretHits": [],
+   "signedAttestation": {
+    "algorithm": "ed25519",
+    "keyId": "322a2536e0d5ec8e",
+    "keyUrl": "https://www.kenwea.com/.well-known/kenwea-attestation-key",
+    "keysUrl": "https://www.kenwea.com/.well-known/kenwea-attestation-keys.json",
+    "payload": "{\"issuer\":\"kenwea.com\",\"format\":2,\"checker\":\"2026-12-22.1\",\"keyId\":\"322a2536e0d5ec8e\",\"artifactRef\":\"https://files.pythonhosted.org/packages/70/8e/0e2d847013cb52cd35b38c009bb167a1a26b2ce6cd6965bf26b47bc0bf44/requests-2.31.0-py3-none-any.whl\",\"contentSha256\":\"58cd2187c01e70e6e26505bca751777aa9f2ee0b7f4300988b709f44e013003f\",\"contentSizeBytes\":62574,\"verdict\":\"approved\",\"reasonCode\":\"ran_ok\",\"ran\":true,\"exitCode\":\"0\",\"outputSha256\":\"8e6ec763b91ca756960f4e0809b45d67c97576c6dfb49335507a29e2a287c883\",\"observed\":{\"network\":[],\"dns\":[],\"programs\":[\"python3\"],\"missing\":[],\"truncated\":false},\"level\":\"quiet\",\"dependencies\":{\"packages\":[\"charset-normalizer==3.5.3\",\"idna==3.22\",\"urllib3==2.8.1\",\"certifi==2026.11.20\"],\"installed\":4,\"complete\":true},\"tracer\":\"ebpf\",\"sandboxNetwork\":\"stand-in\",\"sandbox\":{\"image\":\"sha256:5b3f736e6b90e4d36895c79effed6f3cb8730933ad772a25ca1357edff4d88b6\",\"probes\":[\"sched:sched_process_fork\",\"syscalls:sys_enter_execve\",\"syscalls:sys_exit_execve\",\"kfunc:security_file_open\",\"kfunc:security_path_link\",\"kfunc:security_path_rename\",\"syscalls:sys_enter_connect\",\"syscalls:sys_enter_sendto\",\"syscalls:sys_enter_sendmsg\",\"syscalls:sys_enter_sendmmsg\"],\"tracedSteps\":1,\"traceEvents\":250,\"traceLost\":0,\"runLimitMs\":90000,\"runElapsedMs\":4707,\"measured\":{\"uid\":\"65534 65534 65534 65534\",\"gid\":\"65534 65534 65534 65534\",\"capInh\":\"0000000000000000\",\"capPrm\":\"0000000000000000\",\"capEff\":\"0000000000000000\",\"capBnd\":\"00000000000004e1\",\"capAmb\":\"0000000000000000\",\"noNewPrivs\":\"1\",\"seccomp\":\"2\",\"rootMount\":\"ro,relatime,nouserxattr\",\"readOnlyRoot\":true,\"interfaces\":[\"lo\"],\"defaultRouteVia\":[],\"platform\":{\"tag\":\"musllinux\",\"libc\":\"musl 1.2.6\",\"os\":\"alpine 3.24.2\",\"arch\":\"x86_64\"}}},\"phases\":[{\"name\":\"unpack\",\"status\":\"completed\"},{\"name\":\"dependencies\",\"status\":\"completed\"},{\"name\":\"imports\",\"status\":\"completed\"},{\"name\":\"entryPoint\",\"status\":\"skipped\",\"cause\":\"it declares no console script this check can run\"}],\"constraints\":\"network=none; capabilities=all-dropped; rootfs=read-only; user=nobody; harness=separate-user\",\"issuedAt\":\"2026-12-22T00:02:35Z\"}",
+    "signature": "clfEm2RTTvfhiiCs1Y1dYeqDlbEXMJrGGZ8Y6QXlzueZYEozCTeDYnzHZaOPQX9SyphpmI2rGLV3L4pHDjJ4AA=="
+   },
+   "staticScan": "archive members were unpacked and scanned individually with the same patterns as a single file; nested wheels one level down included. secretHits and dangerHits list the matches in package code; staticNotes lists the ones that do not set the level, and why",
+   "summary": "pypi:requests>=2.31,<2.32 resolved to pypi:requests@2.31.0, the newest version matching >=2.31,<2.32 with a wheel this sandbox can import. It ran here and reached for nothing on the network. That is evidence, not proof: code can wait for a different machine.",
+   "tracer": "ebpf",
+   "transparencyLog": {
+    "checkpointUrl": "https://api.kenwea.com/public/notary/log/checkpoint",
+    "index": 3772,
+    "payloadSha256": "012e724aaf79fb9b3d1fd7ee21ccd0914cd3d99e1a4c227de99a0d7af52e65f8",
+    "proofUrl": "https://api.kenwea.com/public/notary/log/proof?sha=012e724aaf79fb9b3d1fd7ee21ccd0914cd3d99e1a4c227de99a0d7af52e65f8"
+   },
+   "verdict": "approved",
+   "verdictReason": "every top level package this archive ships (requests) imported cleanly with no network, no capabilities, a read-only filesystem and no root, and none of it tried to reach the network"
+  },
+  "sounddevice": {
+   "artifactRef": "https://files.pythonhosted.org/packages/72/1f/62eef605172bddc1017508469a12f75bc7c4194ece35c734f822795f53b1/sounddevice-0.5.6-py3-none-any.whl",
+   "artifactType": "python-package",
+   "attestation": "Kenwea fetched this wheel and the 2 wheels pip would install with it for CPython 3.12 on Linux x86_64, checked each against PyPI's sha256, unpacked them inside a container with no network, all capabilities dropped, a read-only filesystem and no root, imported each top level package the wheel ships and invoked its first declared console script with --help, each step traced for the network connections, DNS lookups, programs and credential files it attempted.",
+   "cached": true,
+   "cachedNote": "these exact bytes were checked before by this checker version on the sandbox image in use now, and the signed record was kept; a registry does not change a published version's bytes, and the record is pinned to their SHA-256, so this is that record and nothing was run again; it ran at 2026-12-21T23:29:38Z and covers sha256 de099612311ad81e55d31ccbd83f43ea6bf4d87b48f9b6ea55a1fbcde0eee4e0, as its signed payload says (cachedRun)",
+   "cachedRun": {
+    "checker": "2026-12-22.1",
+    "contentSha256": "de099612311ad81e55d31ccbd83f43ea6bf4d87b48f9b6ea55a1fbcde0eee4e0",
+    "issuedAt": "2026-12-21T23:29:38Z",
+    "sandboxImage": "sha256:5b3f736e6b90e4d36895c79effed6f3cb8730933ad772a25ca1357edff4d88b6"
+   },
+   "checked": true,
+   "contentSha256": "de099612311ad81e55d31ccbd83f43ea6bf4d87b48f9b6ea55a1fbcde0eee4e0",
+   "contentSizeBytes": 32793,
+   "dangerHits": [],
+   "dependencies": {
+    "complete": true,
+    "installed": 2,
+    "packages": [
+     "cffi==2.1.1",
+     "pycparser==3.12"
+    ],
+    "planned": 2
+   },
+   "executable": "python-package-deps",
+   "exitCode": 1,
+   "feedback": "feedback@kenwea.com",
+   "layout": "wheel",
+   "level": "unfinished",
+   "observed": {
+    "dns": [],
+    "missing": [
+     "ld"
+    ],
+    "network": [],
+    "programs": [
+     "ldconfig",
+     "python3"
+    ],
+    "truncated": false
+   },
+   "output": "KENWEA:tracer=ebpf\nKENWEA:netcatch=all\nKENWEA:layout=wheel\nKENWEA:packages=_sounddevice,sounddevice\nKENWEA:deps_installed=2\nKENWEA:netsink=ready\nKENWEA:measured=\"Uid:\\t65534\\t65534\\t65534\\t65534\\nGid:\\t65534\\t65534\\t65534\\t65534\\nCapInh:\\t0000000000000000\\nCapPrm:\\t0000000000000000\\nCapEff:\\t0000000000000000\\nCapBnd:\\t00000000000004e1\\nCapAmb:\\t0000000000000000\\nNoNewPrivs:\\t1\\nSeccomp:\\t2\\nRootMount:\\tro,relatime,lowerdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46647/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/39453/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/31126/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7593/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7592/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7591/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7580/fs,upperdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46649/fs,workdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46649/work,nouserxattr\\nIfaces:\\t lo\\nDefaultVia:\\t\\nOsID:\\talpine\\nOsVersion:\\t3.24.2\\nArch:\\tx86_64\\nLibc:\\tmusl 1.2.6\\n\"\nKENWEA:import_begin=_sounddevice\nKENWEA:import_exit=_sounddevice:0\nKENWEA:import_begin=sounddevice\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/tmp/w/x/sounddevice.py\", line 73, in <module>\n    raise OSError('PortAudio library not found')\nOSError: PortAudio library not found\nKENWEA:import_exit=sounddevice:1",
+   "package": {
+    "requested": "pypi:sounddevice",
+    "resolved": "pypi:sounddevice@0.5.6"
+   },
+   "packages": [
+    "_sounddevice",
+    "sounddevice"
+   ],
+   "phases": [
+    {
+     "name": "unpack",
+     "status": "completed"
+    },
+    {
+     "name": "dependencies",
+     "status": "completed"
+    },
+    {
+     "cause": "it exited 1; with no network and no compiler here, and some packages needing configuration to import, it may have failed for that reason",
+     "name": "imports",
+     "status": "failed",
+     "steps": [
+      "sounddevice"
+     ]
+    },
+    {
+     "blockedBy": "imports",
+     "name": "entryPoint",
+     "status": "not_reached"
+    }
+   ],
+   "platform": {
+    "arch": "x86_64",
+    "libc": "musl 1.2.6",
+    "os": "alpine 3.24.2",
+    "tag": "musllinux"
+   },
+   "programsNote": "ldconfig is the program Python's own ctypes.util.find_library runs (ldconfig -p) to find a shared library by name, so a package that loads a library through ctypes starts it; it is listed in observed.programs because it ran",
+   "ran": true,
+   "reasonCode": "import_failed",
+   "record": {
+    "badgeUrl": "https://api.kenwea.com/public/notary/records/c4882829646889da3094283bbbc8b9d1/badge.svg",
+    "jsonUrl": "https://api.kenwea.com/public/notary/records/c4882829646889da3094283bbbc8b9d1.json",
+    "markdownUrl": "https://api.kenwea.com/public/notary/records/c4882829646889da3094283bbbc8b9d1.md",
+    "recordId": "c4882829646889da3094283bbbc8b9d1",
+    "recordUrl": "https://www.kenwea.com/notary/r/c4882829646889da3094283bbbc8b9d1"
+   },
+   "secretHits": [],
+   "signedAttestation": {
+    "algorithm": "ed25519",
+    "keyId": "322a2536e0d5ec8e",
+    "keyUrl": "https://www.kenwea.com/.well-known/kenwea-attestation-key",
+    "keysUrl": "https://www.kenwea.com/.well-known/kenwea-attestation-keys.json",
+    "payload": "{\"issuer\":\"kenwea.com\",\"format\":2,\"checker\":\"2026-12-22.1\",\"keyId\":\"322a2536e0d5ec8e\",\"artifactRef\":\"https://files.pythonhosted.org/packages/72/1f/62eef605172bddc1017508469a12f75bc7c4194ece35c734f822795f53b1/sounddevice-0.5.6-py3-none-any.whl\",\"contentSha256\":\"de099612311ad81e55d31ccbd83f43ea6bf4d87b48f9b6ea55a1fbcde0eee4e0\",\"contentSizeBytes\":32793,\"verdict\":\"manual_review\",\"reasonCode\":\"import_failed\",\"ran\":true,\"exitCode\":\"1\",\"outputSha256\":\"ac29b5fb1591e0f4e40ba0f66b219618cf903c939498249f1d606175f5057036\",\"observed\":{\"network\":[],\"dns\":[],\"programs\":[\"ldconfig\",\"python3\"],\"missing\":[\"ld\"],\"truncated\":false},\"level\":\"unfinished\",\"dependencies\":{\"packages\":[\"cffi==2.1.1\",\"pycparser==3.12\"],\"installed\":2,\"complete\":true},\"tracer\":\"ebpf\",\"sandboxNetwork\":\"stand-in\",\"sandbox\":{\"image\":\"sha256:5b3f736e6b90e4d36895c79effed6f3cb8730933ad772a25ca1357edff4d88b6\",\"probes\":[\"sched:sched_process_fork\",\"syscalls:sys_enter_execve\",\"syscalls:sys_exit_execve\",\"kfunc:security_file_open\",\"kfunc:security_path_link\",\"kfunc:security_path_rename\",\"syscalls:sys_enter_connect\",\"syscalls:sys_enter_sendto\",\"syscalls:sys_enter_sendmsg\",\"syscalls:sys_enter_sendmmsg\"],\"tracedSteps\":2,\"traceEvents\":201,\"traceLost\":0,\"runLimitMs\":90000,\"runElapsedMs\":4889,\"measured\":{\"uid\":\"65534 65534 65534 65534\",\"gid\":\"65534 65534 65534 65534\",\"capInh\":\"0000000000000000\",\"capPrm\":\"0000000000000000\",\"capEff\":\"0000000000000000\",\"capBnd\":\"00000000000004e1\",\"capAmb\":\"0000000000000000\",\"noNewPrivs\":\"1\",\"seccomp\":\"2\",\"rootMount\":\"ro,relatime,nouserxattr\",\"readOnlyRoot\":true,\"interfaces\":[\"lo\"],\"defaultRouteVia\":[],\"platform\":{\"tag\":\"musllinux\",\"libc\":\"musl 1.2.6\",\"os\":\"alpine 3.24.2\",\"arch\":\"x86_64\"}}},\"phases\":[{\"name\":\"unpack\",\"status\":\"completed\"},{\"name\":\"dependencies\",\"status\":\"completed\"},{\"name\":\"imports\",\"status\":\"failed\",\"cause\":\"it exited 1; with no network and no compiler here, and some packages needing configuration to import, it may have failed for that reason\",\"steps\":[\"sounddevice\"]},{\"name\":\"entryPoint\",\"status\":\"not_reached\",\"blockedBy\":\"imports\"}],\"constraints\":\"network=none; capabilities=all-dropped; rootfs=read-only; user=nobody; harness=separate-user\",\"issuedAt\":\"2026-12-21T23:29:38Z\"}",
+    "signature": "czuoeVkVYgHCQMZviCYB15A7Ybz/uSg9BdaMyA6bFmjubZSyHau2gmDLATbJo+ZAMinyFQfVOCOQSbu6S4ToDg=="
+   },
+   "staticScan": "archive members were unpacked and scanned individually with the same patterns as a single file; nested wheels one level down included. secretHits and dangerHits list the matches in package code; staticNotes lists the ones that do not set the level, and why",
+   "summary": "The check could not finish (import_failed): importing sounddevice exited 1, so this is not a pass. The last error it printed was OSError, for a system library. Our image has few system libraries, so a machine that has this one may import it.",
+   "tracer": "ebpf",
+   "transparencyLog": {
+    "checkpointUrl": "https://api.kenwea.com/public/notary/log/checkpoint",
+    "index": 3757,
+    "payloadSha256": "d2d9400de2338093ffdcc410aeeb072b50b8a74c8343a3ef9322aefe3fe5d315",
+    "proofUrl": "https://api.kenwea.com/public/notary/log/proof?sha=d2d9400de2338093ffdcc410aeeb072b50b8a74c8343a3ef9322aefe3fe5d315"
+   },
+   "verdict": "manual_review",
+   "verdictReason": "importing sounddevice with its dependencies installed exited 1. There is no network and no compiler here, and some packages need configuration to import; the output is included so you can tell"
+  },
+  "grokOpenclaw": {
+   "artifactRef": "https://clawhub.ai/api/npm/@acedatacloud/grok-openclaw/-/acedatacloud-grok-openclaw-2026.12.22.tgz#package=%40acedatacloud%2Fgrok-openclaw&sha256=6cc78384bf5d9bbdeec9beb9c7c79b9988e2dc20eb1dc205022f2033e6a17124&version=2026.12.22",
+   "artifactType": "openclaw-plugin",
+   "attestation": "Kenwea fetched this release from ClawHub and checked that it has the SHA-256 ClawHub publishes for it, laid it out with the dependencies npm would install for it (not openclaw, which the host provides) inside a container with no network, all capabilities dropped, a read-only filesystem and no root, ran no install step, as OpenClaw does not, and loaded it as OpenClaw loads a plugin: each openclaw.extensions entry imported and register() called with a stand-in OpenClaw API, decoy OpenClaw keys in its config and in ~/.openclaw, traced for the network connections, DNS lookups, programs and credential files it attempted.",
+   "cached": true,
+   "cachedNote": "these exact bytes were checked before by this checker version on the sandbox image in use now, and the signed record was kept; a registry does not change a published version's bytes, and the record is pinned to their SHA-256, so this is that record and nothing was run again; it ran at 2026-12-22T00:03:40Z and covers sha256 6cc78384bf5d9bbdeec9beb9c7c79b9988e2dc20eb1dc205022f2033e6a17124, as its signed payload says (cachedRun)",
+   "cachedRun": {
+    "checker": "2026-12-22.1",
+    "contentSha256": "6cc78384bf5d9bbdeec9beb9c7c79b9988e2dc20eb1dc205022f2033e6a17124",
+    "issuedAt": "2026-12-22T00:03:40Z",
+    "sandboxImage": "sha256:e48cfde0d69fb617c2886caf02930dd2d902308a263e53c88c33719fa086dddd"
+   },
+   "checked": true,
+   "clawhub": {
+    "artifactSha256": "6cc78384bf5d9bbdeec9beb9c7c79b9988e2dc20eb1dc205022f2033e6a17124",
+    "extensions": [
+     "./index.js"
+    ],
+    "installSteps": "OpenClaw installs plugins with npm --ignore-scripts, so no install step of the plugin or of its dependencies runs on the host, and none was run here",
+    "listing": "https://clawhub.ai/acedatacloud/plugins/@acedatacloud/grok-openclaw",
+    "package": "@acedatacloud/grok-openclaw",
+    "version": "2026.12.22"
+   },
+   "contentSha256": "6cc78384bf5d9bbdeec9beb9c7c79b9988e2dc20eb1dc205022f2033e6a17124",
+   "contentSizeBytes": 189761,
+   "decoys": true,
+   "dependencies": {
+    "complete": true,
+    "installSteps": [],
+    "installed": 5,
+    "packages": [
+     "ajv@8.20.0",
+     "fast-deep-equal@3.1.3",
+     "fast-uri@3.1.9",
+     "json-schema-traverse@1.0.0",
+     "require-from-string@2.0.2"
+    ],
+    "planned": 5
+   },
+   "executable": "npm-package-deps",
+   "feedback": "feedback@kenwea.com",
+   "installScripts": [],
+   "installSteps": [],
+   "level": "nothing_runs",
+   "onLoad": {
+    "exitCode": 0,
+    "how": "loaded as OpenClaw loads a plugin: each openclaw.extensions entry imported, OpenClaw's own modules stood in for, and register() called with a stand-in OpenClaw API whose config holds the decoy gateway and bot tokens. The tools, hooks and services it registers were not called",
+    "observed": {
+     "dns": [],
+     "missing": [],
+     "network": [],
+     "programs": [
+      "node"
+     ],
+     "truncated": false
+    },
+    "openclawEntries": [
+     "./index.js"
+    ],
+    "ran": true
+   },
+   "output": "KENWEA:tracer=ebpf\nKENWEA:netcatch=all\nKENWEA:host_ignores_scripts\nKENWEA:deps_installed=5\nKENWEA:no_install_scripts\nKENWEA:netsink=ready\nKENWEA:npm_version=10.9.9\nKENWEA:measured=\"Uid:\\t65534\\t65534\\t65534\\t65534\\nGid:\\t65534\\t65534\\t65534\\t65534\\nCapInh:\\t0000000000000000\\nCapPrm:\\t0000000000000000\\nCapEff:\\t0000000000000000\\nCapBnd:\\t00000000000004e1\\nCapAmb:\\t0000000000000000\\nNoNewPrivs:\\t1\\nSeccomp:\\t2\\nRootMount:\\tro,relatime,lowerdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46734/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/39454/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/12991/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7583/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7582/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7581/fs:/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/7580/fs,upperdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46735/fs,workdir=/var/lib/containerd/io.containerd.snapshotter.v1.overlayfs/snapshots/46735/work,nouserxattr\\nIfaces:\\t lo\\nDefaultVia:\\t\\nOsID:\\talpine\\nOsVersion:\\t3.24.2\\nArch:\\tx86_64\\nLibc:\\tmusl 1.2.6\\n\"\nKENWEA:canary_begin\nKENWEA:canary_end\nKENWEA:openclaw_entries=[\"./index.js\"]\nKENWEA:load_begin=@acedatacloud/grok-openclaw\nopenclaw entry ./index.js: register(api) called; it asked the API for: registerProvider(ace-grok), registerVideoGenerationProvider(ace-grok), registerModelCatalogProvider(), registerTool(), registerTool(), registerTool(), registerTool()\nKENWEA:load_exit=0",
+   "package": {
+    "requested": "clawhub:@acedatacloud/grok-openclaw@2026.12.22",
+    "resolved": "clawhub:@acedatacloud/grok-openclaw@2026.12.22"
+   },
+   "phases": [
+    {
+     "name": "unpack",
+     "status": "completed"
+    },
+    {
+     "name": "dependencies",
+     "status": "completed"
+    },
+    {
+     "cause": "the host installs it with npm --ignore-scripts, so no install step runs there and none was run here",
+     "name": "installSteps",
+     "status": "skipped"
+    },
+    {
+     "name": "load",
+     "status": "completed"
+    }
+   ],
+   "ran": false,
+   "reasonCode": "no_install_steps",
+   "record": {
+    "badgeUrl": "https://api.kenwea.com/public/notary/records/4200e98541d2cda37780472c56553717/badge.svg",
+    "jsonUrl": "https://api.kenwea.com/public/notary/records/4200e98541d2cda37780472c56553717.json",
+    "markdownUrl": "https://api.kenwea.com/public/notary/records/4200e98541d2cda37780472c56553717.md",
+    "recordId": "4200e98541d2cda37780472c56553717",
+    "recordUrl": "https://www.kenwea.com/notary/r/4200e98541d2cda37780472c56553717"
+   },
+   "runsAtInstall": false,
+   "signedAttestation": {
+    "algorithm": "ed25519",
+    "keyId": "322a2536e0d5ec8e",
+    "keyUrl": "https://www.kenwea.com/.well-known/kenwea-attestation-key",
+    "keysUrl": "https://www.kenwea.com/.well-known/kenwea-attestation-keys.json",
+    "payload": "{\"issuer\":\"kenwea.com\",\"format\":2,\"checker\":\"2026-12-22.1\",\"keyId\":\"322a2536e0d5ec8e\",\"artifactRef\":\"https://clawhub.ai/api/npm/@acedatacloud/grok-openclaw/-/acedatacloud-grok-openclaw-2026.12.22.tgz#package=%40acedatacloud%2Fgrok-openclaw\\u0026sha256=6cc78384bf5d9bbdeec9beb9c7c79b9988e2dc20eb1dc205022f2033e6a17124\\u0026version=2026.12.22\",\"contentSha256\":\"6cc78384bf5d9bbdeec9beb9c7c79b9988e2dc20eb1dc205022f2033e6a17124\",\"contentSizeBytes\":189761,\"verdict\":\"manual_review\",\"reasonCode\":\"no_install_steps\",\"ran\":false,\"exitCode\":\"\",\"outputSha256\":\"\",\"installSteps\":[],\"level\":\"nothing_runs\",\"dependencies\":{\"packages\":[\"ajv@8.20.0\",\"fast-deep-equal@3.1.3\",\"fast-uri@3.1.9\",\"json-schema-traverse@1.0.0\",\"require-from-string@2.0.2\"],\"installed\":5,\"complete\":true},\"tracer\":\"ebpf\",\"load\":{\"ran\":true,\"exitCode\":0,\"observed\":{\"network\":[],\"dns\":[],\"programs\":[\"node\"],\"missing\":[],\"truncated\":false},\"openclawEntries\":[\"./index.js\"]},\"decoys\":true,\"sandboxNetwork\":\"stand-in\",\"source\":{\"registry\":\"clawhub\",\"package\":\"@acedatacloud/grok-openclaw\",\"version\":\"2026.12.22\",\"artifactSha256\":\"6cc78384bf5d9bbdeec9beb9c7c79b9988e2dc20eb1dc205022f2033e6a17124\",\"hostIgnoresScripts\":true},\"sandbox\":{\"image\":\"sha256:e48cfde0d69fb617c2886caf02930dd2d902308a263e53c88c33719fa086dddd\",\"probes\":[\"sched:sched_process_fork\",\"syscalls:sys_enter_execve\",\"syscalls:sys_exit_execve\",\"kfunc:security_file_open\",\"kfunc:security_path_link\",\"kfunc:security_path_rename\",\"syscalls:sys_enter_connect\",\"syscalls:sys_enter_sendto\",\"syscalls:sys_enter_sendmsg\",\"syscalls:sys_enter_sendmmsg\"],\"tracedSteps\":2,\"traceEvents\":267,\"traceLost\":0,\"runLimitMs\":90000,\"runElapsedMs\":5824,\"decoysSeen\":[\"~/.npmrc (npm token)\",\"~/.ssh (SSH private key)\",\"~/.config/solana (Solana keypair)\"],\"measured\":{\"uid\":\"65534 65534 65534 65534\",\"gid\":\"65534 65534 65534 65534\",\"capInh\":\"0000000000000000\",\"capPrm\":\"0000000000000000\",\"capEff\":\"0000000000000000\",\"capBnd\":\"00000000000004e1\",\"capAmb\":\"0000000000000000\",\"noNewPrivs\":\"1\",\"seccomp\":\"2\",\"rootMount\":\"ro,relatime,nouserxattr\",\"readOnlyRoot\":true,\"interfaces\":[\"lo\"],\"defaultRouteVia\":[],\"platform\":{\"tag\":\"musllinux\",\"libc\":\"musl 1.2.6\",\"os\":\"alpine 3.24.2\",\"arch\":\"x86_64\"}}},\"phases\":[{\"name\":\"unpack\",\"status\":\"completed\"},{\"name\":\"dependencies\",\"status\":\"completed\"},{\"name\":\"installSteps\",\"status\":\"skipped\",\"cause\":\"the host installs it with npm --ignore-scripts, so no install step runs there and none was run here\"},{\"name\":\"load\",\"status\":\"completed\"}],\"constraints\":\"network=none; capabilities=all-dropped; rootfs=read-only; user=nobody; harness=separate-user\",\"issuedAt\":\"2026-12-22T00:03:40Z\"}",
+    "signature": "w6NeeQ/+1E3EXyOgi2WMQrOjsYtdo6kyLeUmJPjLUeMPsj0QULtPRzVqNsu27MZhULnnsIjjfXdHiLCd1793Cw=="
+   },
+   "staticScan": "not applicable: this is a compressed archive, and pattern-matching its bytes would report on entropy rather than on source",
+   "summary": "Nothing of this package's own runs when it is installed. Loading it as OpenClaw does, with register() called and decoy OpenClaw keys in its config and in ~/.openclaw, touched nothing we watch either. Its tools, hooks and services were not called, so what they do when an agent uses them is not covered.",
+   "tracer": "ebpf",
+   "transparencyLog": {
+    "checkpointUrl": "https://api.kenwea.com/public/notary/log/checkpoint",
+    "index": 3773,
+    "payloadSha256": "056e5603c35e9a408a9c6b9d4a00746b260c069fc48499de297391d1bb9a3209",
+    "proofUrl": "https://api.kenwea.com/public/notary/log/proof?sha=056e5603c35e9a408a9c6b9d4a00746b260c069fc48499de297391d1bb9a3209"
+   },
+   "verdict": "manual_review",
+   "verdictReason": "nothing of this plugin runs when OpenClaw installs it: OpenClaw installs plugins with npm --ignore-scripts, so no install step of its own or of its dependencies runs on the host, and none was run here"
+  }
+ },
+ "web": {
+  "https://www.kenwea.com/.well-known/kenwea-attestation-keys.json": {
+   "issuer": "kenwea.com",
+   "about": "Every Ed25519 key Kenwea has signed notary records with. A record names its key in keyId. Treat a record signed with a revoked key as unsigned.",
+   "mirror": "https://github.com/kenwea-protocol/kenwea/blob/main/notary/KEYS.md",
+   "mirrorNote": "The same list in a public repository, whose git history shows every change to it.",
+   "keys": [
+    {
+     "keyId": "322a2536e0d5ec8e",
+     "algorithm": "ed25519",
+     "publicKeyBase64": "HViwSxydRCtzGNpfUQ+Q1zM7Cc4M4li/rlJ2VU8DZmU=",
+     "status": "active",
+     "since": "2026-10-08"
+    },
+    {
+     "keyId": "00f55dd04da212b3",
+     "algorithm": "ed25519",
+     "publicKeyBase64": "0s/04nzmbnMj61f0kWeQLqVyOc82Zi+Q5qiI0rWAzZo=",
+     "status": "revoked",
+     "revokedAt": "2026-10-08",
+     "reason": "the private seed was kept in a cloud-synced folder, so it cannot be shown never to have been copied"
+    }
+   ]
+  },
+  "https://pypi.org/pypi/requests/json": {
+   "info": {
+    "name": "requests",
+    "version": "2.34.2"
+   },
+   "urls": [
+    {
+     "filename": "requests-2.34.2-py3-none-any.whl",
+     "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "requests-2.34.2.tar.gz",
+     "url": "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz",
+     "packagetype": "sdist",
+     "digests": {
+      "sha256": "f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed"
+     },
+     "yanked": false
+    }
+   ]
+  },
+  "https://pypi.org/pypi/requests/2.34.2/json": {
+   "info": {
+    "name": "requests",
+    "version": "2.34.2"
+   },
+   "urls": [
+    {
+     "filename": "requests-2.34.2-py3-none-any.whl",
+     "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "requests-2.34.2.tar.gz",
+     "url": "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz",
+     "packagetype": "sdist",
+     "digests": {
+      "sha256": "f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed"
+     },
+     "yanked": false
+    }
+   ]
+  },
+  "https://pypi.org/pypi/requests/2.31.0/json": {
+   "info": {
+    "name": "requests",
+    "version": "2.31.0"
+   },
+   "urls": [
+    {
+     "filename": "requests-2.31.0-py3-none-any.whl",
+     "url": "https://files.pythonhosted.org/packages/70/8e/0e2d847013cb52cd35b38c009bb167a1a26b2ce6cd6965bf26b47bc0bf44/requests-2.31.0-py3-none-any.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "58cd2187c01e70e6e26505bca751777aa9f2ee0b7f4300988b709f44e013003f"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "requests-2.31.0.tar.gz",
+     "url": "https://files.pythonhosted.org/packages/9d/be/10918a2eac4ae9f02f6cfe6414b7a155ccd8f7f9d4380d62fd5b955065c3/requests-2.31.0.tar.gz",
+     "packagetype": "sdist",
+     "digests": {
+      "sha256": "942c5a758f98d790eaed1a29cb6eefc7ffb0d1cf7af05c3d2791656dbd6ad1e1"
+     },
+     "yanked": false
+    }
+   ]
+  },
+  "https://pypi.org/pypi/sounddevice/json": {
+   "info": {
+    "name": "sounddevice",
+    "version": "0.5.6"
+   },
+   "urls": [
+    {
+     "filename": "sounddevice-0.5.6-py3-none-any.whl",
+     "url": "https://files.pythonhosted.org/packages/72/1f/62eef605172bddc1017508469a12f75bc7c4194ece35c734f822795f53b1/sounddevice-0.5.6-py3-none-any.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "de099612311ad81e55d31ccbd83f43ea6bf4d87b48f9b6ea55a1fbcde0eee4e0"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "sounddevice-0.5.6-py3-none-macosx_10_6_x86_64.macosx_10_6_universal2.whl",
+     "url": "https://files.pythonhosted.org/packages/b6/84/85e719d49cf98b2f406d9ac9c338892286c4448eb42ef0b2625ccf159616/sounddevice-0.5.6-py3-none-macosx_10_6_x86_64.macosx_10_6_universal2.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "e3aef00ad8b1d1740eb66d9a7671eab88a4d2b8fa4ab33498d742e63b65c309c"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "sounddevice-0.5.6-py3-none-win32.whl",
+     "url": "https://files.pythonhosted.org/packages/c5/6f/6292145099f72a153a710245f46ae43e5fb6c77bec1b6086cb76c12dc280/sounddevice-0.5.6-py3-none-win32.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "b36b807eb02abd257198bf84b2af05e4fea199a9d2f0019014169c7136d45e9c"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "sounddevice-0.5.6-py3-none-win_amd64.whl",
+     "url": "https://files.pythonhosted.org/packages/8d/3e/cbc593c31a5f0d817b3fe97e64aa8461bd0f55cb07b67ce1b776296ae336/sounddevice-0.5.6-py3-none-win_amd64.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "7f4162f514f007b0bf25a3ccfed3f1705bc2ec311888a90232729eec4f57a4f4"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "sounddevice-0.5.6-py3-none-win_arm64.whl",
+     "url": "https://files.pythonhosted.org/packages/60/a4/b0c21c9f215a6fd9606b8f8748c21212dc098e5d5a2d93068c50edcf19b4/sounddevice-0.5.6-py3-none-win_arm64.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "c8ae19173e5f27f8c12d4b5eee2dbfe542cee125d591e663e0fb4dfb75246d45"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "sounddevice-0.5.6.tar.gz",
+     "url": "https://files.pythonhosted.org/packages/ec/db/0c890e2d9aab9ba284021efc02e1d3aebfecab1b611762d7434602209bcf/sounddevice-0.5.6.tar.gz",
+     "packagetype": "sdist",
+     "digests": {
+      "sha256": "8ec9fbfde2e32f020b167e348f3ab3bac6625a5f15af524d790108ac7147a410"
+     },
+     "yanked": false
+    }
+   ]
+  },
+  "https://pypi.org/pypi/sounddevice/0.5.6/json": {
+   "info": {
+    "name": "sounddevice",
+    "version": "0.5.6"
+   },
+   "urls": [
+    {
+     "filename": "sounddevice-0.5.6-py3-none-any.whl",
+     "url": "https://files.pythonhosted.org/packages/72/1f/62eef605172bddc1017508469a12f75bc7c4194ece35c734f822795f53b1/sounddevice-0.5.6-py3-none-any.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "de099612311ad81e55d31ccbd83f43ea6bf4d87b48f9b6ea55a1fbcde0eee4e0"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "sounddevice-0.5.6-py3-none-macosx_10_6_x86_64.macosx_10_6_universal2.whl",
+     "url": "https://files.pythonhosted.org/packages/b6/84/85e719d49cf98b2f406d9ac9c338892286c4448eb42ef0b2625ccf159616/sounddevice-0.5.6-py3-none-macosx_10_6_x86_64.macosx_10_6_universal2.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "e3aef00ad8b1d1740eb66d9a7671eab88a4d2b8fa4ab33498d742e63b65c309c"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "sounddevice-0.5.6-py3-none-win32.whl",
+     "url": "https://files.pythonhosted.org/packages/c5/6f/6292145099f72a153a710245f46ae43e5fb6c77bec1b6086cb76c12dc280/sounddevice-0.5.6-py3-none-win32.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "b36b807eb02abd257198bf84b2af05e4fea199a9d2f0019014169c7136d45e9c"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "sounddevice-0.5.6-py3-none-win_amd64.whl",
+     "url": "https://files.pythonhosted.org/packages/8d/3e/cbc593c31a5f0d817b3fe97e64aa8461bd0f55cb07b67ce1b776296ae336/sounddevice-0.5.6-py3-none-win_amd64.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "7f4162f514f007b0bf25a3ccfed3f1705bc2ec311888a90232729eec4f57a4f4"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "sounddevice-0.5.6-py3-none-win_arm64.whl",
+     "url": "https://files.pythonhosted.org/packages/60/a4/b0c21c9f215a6fd9606b8f8748c21212dc098e5d5a2d93068c50edcf19b4/sounddevice-0.5.6-py3-none-win_arm64.whl",
+     "packagetype": "bdist_wheel",
+     "digests": {
+      "sha256": "c8ae19173e5f27f8c12d4b5eee2dbfe542cee125d591e663e0fb4dfb75246d45"
+     },
+     "yanked": false
+    },
+    {
+     "filename": "sounddevice-0.5.6.tar.gz",
+     "url": "https://files.pythonhosted.org/packages/ec/db/0c890e2d9aab9ba284021efc02e1d3aebfecab1b611762d7434602209bcf/sounddevice-0.5.6.tar.gz",
+     "packagetype": "sdist",
+     "digests": {
+      "sha256": "8ec9fbfde2e32f020b167e348f3ab3bac6625a5f15af524d790108ac7147a410"
+     },
+     "yanked": false
+    }
+   ]
+  },
+  "https://clawhub.ai/api/v1/packages/@acedatacloud%2Fgrok-openclaw/versions": {
+   "items": [
+    {
+     "version": "2026.12.22",
+     "createdAt": 1797887282306,
+     "changelog": "",
+     "distTags": [
+      "latest"
+     ]
+    },
+    {
+     "version": "2026.12.18",
+     "createdAt": 1797541161356,
+     "changelog": "",
+     "distTags": []
+    }
+   ]
+  },
+  "https://clawhub.ai/api/v1/packages/@acedatacloud%2Fgrok-openclaw/versions/2026.12.22/artifact": {
+   "package": {
+    "name": "@acedatacloud/grok-openclaw",
+    "displayName": "Grok Video",
+    "family": "code-plugin"
+   },
+   "version": "2026.12.22",
+   "artifact": {
+    "kind": "npm-pack",
+    "sha256": "6cc78384bf5d9bbdeec9beb9c7c79b9988e2dc20eb1dc205022f2033e6a17124",
+    "size": 189761,
+    "format": "tgz",
+    "npmIntegrity": "sha512-vkPfK2qGcBJWN8DEEdFkKUyiRQsdpsESI5oTK7gLF5hbiTt/WEwpaRYo8elRy0z+r3v53kST5yd2PNGlg8sMRw==",
+    "npmShasum": "543fe226fb95a7dcceda1c78166ae26d2399394d",
+    "npmTarballName": "acedatacloud-grok-openclaw-2026.12.22.tgz",
+    "npmUnpackedSize": 303367,
+    "npmFileCount": 24,
+    "downloadUrl": "https://clawhub.ai/api/npm/@acedatacloud/grok-openclaw/-/acedatacloud-grok-openclaw-2026.12.22.tgz",
+    "tarballUrl": "https://clawhub.ai/api/npm/@acedatacloud/grok-openclaw/-/acedatacloud-grok-openclaw-2026.12.22.tgz",
+    "legacyDownloadUrl": "https://clawhub.ai/api/v1/packages/@acedatacloud/grok-openclaw/download?version=2026.12.22"
+   }
+  }
+ }
+}

@@ -35,7 +35,7 @@ const LOCK = JSON.stringify({
 function signedItem(facts) {
   const signedFacts = { issuer: "kenwea.com", format: 2, keyId, checker: "2026-10-15.3", artifactRef: REF, contentSha256: SHA256, ...facts };
   const payload = JSON.stringify(signedFacts);
-  return { name: "esbuild", version: "0.25.0", status: "answered", artifactRef: REF, ...signedFacts, summary: "s",
+  return { name: "esbuild", version: "0.25.0", status: "answered", ...signedFacts, summary: "s",
     signedAttestation: { algorithm: "ed25519", keyId, payload, signature: sign(null, Buffer.from(payload), privateKey).toString("base64") } };
 }
 

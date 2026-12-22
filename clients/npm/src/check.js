@@ -28,7 +28,9 @@ import { createHash, createPublicKey, verify as verifySignature } from "node:cry
 
 import { buildHeaders } from "./protocol.js";
 import { redact } from "./config.js";
+import { shownReached, shownStep } from "./shown.js";
 import { ODD_RULE, oddFields } from "./odd.js";
+import { matchRegistryFile, parseSpec, pinCurrent, readResolved } from "./spec.js";
 
 /**
  * @typedef {import("./config.js").BridgeConfig} BridgeConfig
@@ -96,28 +98,49 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
   let ref = artifactRef.trim();
   /** @type {{tarball: string, resolved: string, integrity: string, shasum: string}|null} */
   let pkg = null;
+  // Set when Kenwea resolves the name (spec.js): PyPI, ClawHub, an npm range.
+  /** @type {import("./spec.js").Spec|null} */
+  let named = null;
   if (!/^https:\/\//i.test(ref)) {
     // A scheme that is not https is a malformed URL, not a package name -- reject it
     // locally rather than spending a registry round trip trying to resolve `ftp://…`
     // as a package. A real npm spec never contains `://`.
     if (ref.includes("://")) {
-      err.write(`[kenwea-mcp] check needs an https URL or an npm package name, not "${sanitize(ref)}"\n`);
+      err.write(`[kenwea-mcp] check needs an https URL or a package name, not "${sanitize(ref)}"\n`);
       return done(EXIT.USAGE, null, null);
     }
-    const resolved = await resolvePackageTarball(doFetch, ref);
-    if (!resolved.ok) {
-      err.write(`[kenwea-mcp] could not resolve "${sanitize(ref)}" as an npm package: ${sanitize(resolved.error)}\n`);
-      return done(EXIT.NO_ANSWER, null, null);
+    const spec = parseSpec(ref);
+    if ("error" in spec) {
+      err.write(`[kenwea-mcp] ${sanitize(spec.error)}\n`);
+      return done(EXIT.USAGE, null, null);
     }
-    notice.write(`Resolved ${sanitize(ref)} → ${sanitize(resolved.resolved)}\n  ${sanitize(resolved.tarball)}\n\n`);
-    pkg = resolved;
-    ref = resolved.tarball;
+    if (spec.kind === "npm") {
+      const resolved = await resolvePackageTarball(doFetch, ref);
+      if (!resolved.ok) {
+        err.write(`[kenwea-mcp] could not resolve "${sanitize(ref)}" as an npm package: ${sanitize(resolved.error)}\n`);
+        return done(EXIT.NO_ANSWER, null, null);
+      }
+      notice.write(`Resolved ${sanitize(ref)} → ${sanitize(resolved.resolved)}\n  ${sanitize(resolved.tarball)}\n\n`);
+      pkg = resolved;
+      ref = resolved.tarball;
+    } else {
+      const pinned = await pinCurrent(doFetch, spec);
+      if (!pinned.ok) {
+        err.write(`[kenwea-mcp] could not resolve "${sanitize(ref)}": ${sanitize(pinned.error)}\n`);
+        return done(EXIT.NO_ANSWER, null, null);
+      }
+      named = pinned.spec;
+      if (named.spec !== ref) notice.write(`Resolved ${sanitize(ref)} → ${sanitize(named.spec)}\n\n`);
+    }
   }
 
   /** @type {{sessionId: string|null}} */
   const session = { sessionId: null };
-  const keyless = !config.apiKey;
-  const active = keyless ? { ...config, url: notaryUrl(config.url) } : config;
+  // The keyed tool takes an address only, so a name always goes to the keyless
+  // notary, and the key stays here.
+  const keyless = !config.apiKey || named !== null;
+  if (config.apiKey && named) err.write("[kenwea-mcp] KENWEA_API_KEY is not used for this form; the check counts against your network address\n");
+  const active = keyless ? { ...config, apiKey: "", url: notaryUrl(config.url) } : config;
 
   // The answer to initialize is not used, so this call is a probe: if nothing
   // answers at all (refused, unreachable, or silent past INIT_TIMEOUT_MS) the check
@@ -152,7 +175,7 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
       jsonrpc: "2.0",
       id: "check-sandbox",
       method: "tools/call",
-      params: { name: keyless ? "kenwea.notary.check" : "kenwea.sandbox.check", arguments: { artifactRef: ref } },
+      params: { name: keyless ? "kenwea.notary.check" : "kenwea.sandbox.check", arguments: named ? { package: named.spec } : { artifactRef: ref } },
     },
     CHECK_TIMEOUT_MS,
   );
@@ -164,7 +187,8 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
   // result marked isError rather than as a protocol error.
   if (res.body && res.body.result && res.body.result.isError) {
     const refusal = extractToolResult(res.body) || {};
-    const hint = refusal.error === "rate_limited" ? " (set KENWEA_API_KEY to use a key's own quota)" : "";
+    // A name never uses the key (above), so a key is no way around its limit.
+    const hint = refusal.error === "rate_limited" && !named ? " (set KENWEA_API_KEY to use a key's own quota)" : "";
     err.write(`[kenwea-mcp] check refused: ${sanitize(refusal.error ?? "error")}: ${sanitize(refusal.detail ?? "")}${hint}\n`);
     return done(EXIT.NO_ANSWER, null, null);
   }
@@ -178,6 +202,20 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
   // passed on as the server sent it: once the record verifies it is rebuilt
   // from the verified facts, so --json carries no unverified copy (0.8.2).
   delete result.cachedRun;
+  // What was compared here with the registry; never the server's word for it.
+  delete result.fileCheck;
+  // Where the notary says the file is. The registry is asked below whether it is.
+  if (named && typeof result.artifactRef === "string") ref = result.artifactRef;
+
+  // The name led to no file: not listed, no matching version, only a source
+  // archive, or no wheel the sandbox can import. Nothing was checked, so it is
+  // exit 3 with or without a gate, as a name npm does not know is (0.8.4).
+  if (result.reasonCode === "package_unresolved") {
+    if (opts.json) out.write(JSON.stringify(result) + "\n");
+    err.write(`[kenwea-mcp] nothing was checked: could not resolve "${sanitize(ref)}" (${sanitize(result.reason ?? "no reason given")}): ${sanitize(result.detail ?? "")}\n`);
+    if (gated) err.write(`[kenwea-mcp] gate: there is no record, so --fail-on ${gates.join(",")} cannot pass\n`);
+    return done(EXIT.NO_ANSWER, null, result);
+  }
 
   // An honest non-answer: the server could not read the artifact. Reporting it is
   // a success when nothing is gated on it; a gate that asked a question and got no
@@ -213,21 +251,25 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
     }
     facts = checked.facts;
     signer = checked.key;
-    if (pkg) {
-      const match = await matchTarball(doFetch, pkg, String(facts.contentSha256 ?? ""));
+    const match = named ? await matchNamed(doFetch, named, result, facts)
+      : pkg ? await matchTarball(doFetch, pkg, String(facts.contentSha256 ?? "")) : null;
+    if (match) {
       if (!match.ok) {
-        out.write(opts.json ? JSON.stringify(result) + "\n" : render(result, ref, signer));
+        // No signer: a record that is not about the file asked for is not shown
+        // as verified, however good its signature.
+        out.write(opts.json ? JSON.stringify(result) + "\n" : render(result, ref, null));
         // The tarball could not be downloaded here (network, HTTP status): nothing
         // was compared and nothing found wrong, so no answer (exit 3), as for an
         // unreadable key list (0.8.3). Until then it was exit 4, which the guard
         // asks about and, where nobody can be asked, denies.
         if (match.unreachable) {
-          err.write(`[kenwea-mcp] the tarball could not be read here, so the record could not be matched to it and nothing is claimed about it: ${sanitize(match.error)}\n`);
+          err.write(`[kenwea-mcp] ${named ? "the registry's file" : "the tarball"} could not be read here, so the record could not be matched to it and nothing is claimed about it: ${sanitize(match.error)}\n`);
           return done(EXIT.NO_ANSWER, null, result);
         }
-        err.write(`[kenwea-mcp] the record is not about the bytes npm installs: ${sanitize(match.error)}\n`);
+        err.write(`[kenwea-mcp] the record is not about ${named && named.kind !== "range" ? "the file you asked for" : "the bytes npm installs"}: ${sanitize(match.error)}\n`);
         return done(EXIT.UNVERIFIED, null, result);
       }
+      result.fileCheck = "said" in match ? match.said : "the tarball npm installs was downloaded here and matches the registry's integrity hash and the signed sha256";
     }
   }
 
@@ -287,6 +329,55 @@ export function normaliseGates(failOn) {
   return [...new Set(list.map((g) => g.trim()).filter(Boolean))];
 }
 
+// The Python codes of a run whose imports finished with the whole trace seen. Any
+// other code, one added later included, does not say so. danger_pattern and
+// unscanned_source hold back the verdict for the wheel's source code.
+const WHEEL_WATCHED = new Set(["ran_ok", "ran_tried_network", "danger_pattern", "unscanned_source"]);
+// Python runs plant decoy credentials since checker 2026-10-15.10.
+const WHEEL_CREDENTIALS_SINCE = "2026-10-16";
+
+/**
+ * Why a gate about behaviour cannot pass on a wheel's record, or "" (0.8.4). A
+ * wheel has no install step: pip unpacks it and runs nothing of it, so the
+ * record holds no installSteps, and what was watched is the import.
+ * @param {string} gate install-scripts, network or credentials
+ * @param {any} facts
+ * @returns {string}
+ */
+function wheelGap(gate, facts) {
+  const cannot = `so --fail-on ${gate} cannot pass`;
+  if (!facts.dependencies || facts.dependencies.complete !== true) {
+    return `the record does not show that every dependency came as a wheel, and pip may build one from source, which runs its code at install, ${cannot}`;
+  }
+  if (gate === "install-scripts") return "";
+  if (!WHEEL_WATCHED.has(facts.reasonCode)) return `importing it did not finish under a whole trace (${sanitize(facts.reasonCode)}), ${cannot}`;
+  if (!facts.observed || facts.observed.truncated) return `the record cannot say what importing it attempted, ${cannot}`;
+  if (gate === "credentials" && !(typeof facts.checker === "string" && facts.checker >= WHEEL_CREDENTIALS_SINCE)) {
+    return `the record is from checker ${sanitize(facts.checker || "unknown")}, which did not plant decoy credentials for Python, ${cannot}`;
+  }
+  return "";
+}
+
+/**
+ * What a wheel's import did that a gate is about.
+ * @param {string} gate
+ * @param {any} facts
+ * @returns {string[]}
+ */
+function wheelFindings(gate, facts) {
+  const o = facts.observed && typeof facts.observed === "object" ? facts.observed : {};
+  const list = (/** @type {any} */ v) => (Array.isArray(v) ? v.map(sanitize) : []);
+  /** @type {string[]} */
+  const found = [];
+  const reached = shownReached(o);
+  const sent = list(o.credentialsSent);
+  const read = list(o.credentialsRead);
+  if (gate === "network" && reached.length) found.push(`importing it tried to reach the network (${reached.join(", ")}) and --fail-on network is set`);
+  if (gate !== "install-scripts" && sent.length) found.push(`importing it tried to send a credential (${sent.join("; ")}) and --fail-on ${gate} is set`);
+  if (gate === "credentials" && read.length) found.push(`importing it opened a credential file (${read.join("; ")}) and --fail-on credentials is set`);
+  return found;
+}
+
 const LOAD_CODES = new Set(["load_sent_credentials", "load_read_credentials", "load_tried_network"]);
 
 /**
@@ -335,7 +426,22 @@ export function gateRefusals(gates, facts) {
   // no steps of its own or in the tree means nothing ran at install.
   const nothingRuns = steps !== null && steps.length === 0 &&
     (facts.reasonCode === "no_install_steps" || (LOAD_CODES.has(facts.reasonCode) && depSteps.length === 0));
+  const wheel = !!facts && !steps && /^https:\/\/files\.pythonhosted\.org\/[^?#]+\.whl$/.test(String(facts.artifactRef));
+  // OpenClaw runs no install step, so the load is all that a plugin's record
+  // watched; a load that did not finish leaves network and credentials open.
+  const pluginUnloaded = !!facts && !!facts.source && facts.source.registry === "clawhub" &&
+    !(facts.load && facts.load.observed && !facts.load.observed.truncated && Array.isArray(facts.phases) &&
+      facts.phases.some((/** @type {any} */ p) => p && p.name === "load" && p.status === "completed"));
   for (const gate of gates) {
+    if (wheel && ["install-scripts", "network", "credentials"].includes(gate)) {
+      const found = wheelFindings(gate, facts);
+      const gap = found.length ? "" : wheelGap(gate, facts);
+      refusals.push(...found, ...(gap ? [gap] : []));
+      continue;
+    }
+    if (pluginUnloaded && (gate === "network" || gate === "credentials")) {
+      refusals.push(`loading the plugin did not finish under a whole trace, so --fail-on ${gate} cannot pass`);
+    }
     switch (gate) {
       case "rejected":
       case "manual_review":
@@ -347,12 +453,12 @@ export function gateRefusals(gates, facts) {
         break;
       case "install-scripts":
         if (!steps) refusals.push("the record does not say what runs at install, so --fail-on install-scripts cannot pass");
-        else if (!steps.length && depSteps.length) refusals.push(`its dependencies run ${depSteps.length} install step${depSteps.length === 1 ? "" : "s"} (${depSteps.map(sanitize).join(", ")}) and --fail-on install-scripts is set`);
+        else if (!steps.length && depSteps.length) refusals.push(`its dependencies run ${depSteps.length} install step${depSteps.length === 1 ? "" : "s"} (${depSteps.map(shownStep).join(", ")}) and --fail-on install-scripts is set`);
         else if (!steps.length && !nothingRuns) refusals.push(`the check did not find out what runs at install (${sanitize(facts.reasonCode)}), so --fail-on install-scripts cannot pass`);
-        else if (steps.length) refusals.push(`it runs ${steps.length} install step${steps.length === 1 ? "" : "s"} (${steps.map(sanitize).join(", ")}) and --fail-on install-scripts is set`);
+        else if (steps.length) refusals.push(`it runs ${steps.length} install step${steps.length === 1 ? "" : "s"} (${steps.map(shownStep).join(", ")}) and --fail-on install-scripts is set`);
         break;
       case "network": {
-        if (load.reached.length) refusals.push(`loading it once after install, as an application would, tried to reach the network (${load.reached.map(sanitize).join(", ")}) and --fail-on network is set`);
+        if (load.reached.length) refusals.push(`loading it once after install, as an application would, tried to reach the network (${shownReached(facts.load.observed).join(", ")}) and --fail-on network is set`);
         if (load.sent.length) refusals.push(`loading it once after install tried to send a credential (${load.sent.map(sanitize).join("; ")}) and --fail-on network is set`);
         if (nothingRuns) break; // nothing runs at install, so the steps reached nothing
         if (steps && steps.length === 0 && depSteps.length === 0) {
@@ -371,7 +477,7 @@ export function gateRefusals(gates, facts) {
         // requests: what a step sent to the stand-in network, counted as the
         // notary counts it in ReachedForNetwork (0.8.3).
         const reached = [...(Array.isArray(observed.dns) ? observed.dns : []), ...(Array.isArray(observed.network) ? observed.network : []), ...(Array.isArray(observed.requests) ? observed.requests : [])];
-        if (reached.length) refusals.push(`it tried to reach the network (${reached.map(sanitize).join(", ")}) and --fail-on network is set`);
+        if (reached.length) refusals.push(`it tried to reach the network (${shownReached(observed).join(", ")}) and --fail-on network is set`);
         const sent = Array.isArray(observed.credentialsSent) ? observed.credentialsSent : [];
         if (sent.length) refusals.push(`it tried to send a credential (${sent.map(sanitize).join("; ")}) and --fail-on network is set`);
         break;
@@ -513,6 +619,28 @@ export async function matchTarball(doFetch, pkg, recordSha256) {
 }
 
 /**
+ * A record Kenwea resolved the name for: whether the registry itself ties the
+ * signed file to what was asked (spec.js).
+ * @param {typeof fetch} doFetch
+ * @param {import("./spec.js").Spec} named
+ * @param {any} result
+ * @param {any} facts the verified signed facts
+ * @returns {Promise<import("./spec.js").FileCheck>}
+ */
+async function matchNamed(doFetch, named, result, facts) {
+  const got = readResolved(named, result.package && result.package.resolved);
+  if (!got.ok) return got;
+  if (named.kind !== "range") return matchRegistryFile(doFetch, named, got, facts);
+  const pkg = await resolvePackageTarball(doFetch, `${got.name}@${got.version}`);
+  if (!pkg.ok) return { ok: false, unreachable: !pkg.missing, error: pkg.error };
+  if (pkg.resolved !== `${got.name}@${got.version}` || pkg.tarball !== facts.artifactRef) {
+    return { ok: false, error: `the npm registry lists ${pkg.tarball} for ${got.name}@${got.version}, the record is about ${facts.artifactRef}` };
+  }
+  const match = await matchTarball(doFetch, pkg, String(facts.contentSha256 ?? ""));
+  return match.ok ? { ok: true, said: `the npm registry's tarball for ${got.name} ${got.version} was downloaded here and matches its integrity hash and the signed sha256${got.chosen}` } : match;
+}
+
+/**
  * Subresource Integrity, as npm and yarn write it: the strongest algorithm the
  * string lists decides (sha512 over sha1). Old yarn.lock entries carry only
  * sha1, and were refused as mismatches until 0.6.0.
@@ -538,7 +666,7 @@ export function sriMatches(integrity, bytes) {
  * version means the registry's `latest` dist-tag.
  * @param {typeof fetch} doFetch
  * @param {string} spec
- * @returns {Promise<{ok: true, tarball: string, resolved: string, integrity: string, shasum: string} | {ok: false, error: string}>}
+ * @returns {Promise<{ok: true, tarball: string, resolved: string, integrity: string, shasum: string} | {ok: false, error: string, missing?: boolean}>} missing: the registry answered that it has no such version
  */
 async function resolvePackageTarball(doFetch, spec) {
   const s = spec.trim();
@@ -554,7 +682,7 @@ async function resolvePackageTarball(doFetch, spec) {
   try {
     const res = await doFetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (!res.ok) {
-      return { ok: false, error: `registry returned HTTP ${res.status} for ${name}@${version}` };
+      return { ok: false, missing: res.status === 404, error: `registry returned HTTP ${res.status} for ${name}@${version}` };
     }
     const body = /** @type {any} */ (JSON.parse(await res.text()));
     const tarball = body && body.dist && body.dist.tarball;
@@ -591,6 +719,16 @@ export function sanitize(text) {
 }
 
 /**
+ * One entry of the record's observed data on one line: sanitize keeps line
+ * breaks, and a name with one in it could print a line that looks like ours.
+ * @param {unknown} text
+ * @returns {string}
+ */
+function dataLine(text) {
+  return sanitize(text).replace(/[\t\n\u0080-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]+/g, " ");
+}
+
+/**
  * @param {any} result
  * @param {string} artifactRef
  * @param {{keyId: string, status: string}|null} signer the key the record verified under, if it was verified
@@ -612,30 +750,30 @@ function render(result, artifactRef, signer, facts) {
   // Only after the record verified: the list is read from its signed fields.
   if (signer && Array.isArray(result.oddFields)) {
     const rule = `rule ${sanitize(result.oddRule ?? ODD_RULE)}`;
-    lines.push(`  look at     ${result.oddFields.length ? `${result.oddFields.length} (${rule}): ${result.oddFields.map(sanitize).join("; ")}` : `nothing else in the record (${rule})`}`);
+    lines.push(`  look at     ${result.oddFields.length ? `${result.oddFields.length} (${rule}): ${result.oddFields.map(dataLine).join("; ")}` : `nothing else in the record (${rule})`}`);
   }
   lines.push(`  sha256      ${sanitize(result.contentSha256 ?? "-")}`);
   lines.push(`  size        ${sanitize(result.contentSizeBytes ?? "-")} bytes`);
   if (Array.isArray(result.installSteps)) {
-    lines.push(`  at install  ${result.installSteps.length ? result.installSteps.map(sanitize).join(", ") : "nothing runs"}`);
+    lines.push(`  at install  ${result.installSteps.length ? result.installSteps.map(dataLine).join(", ") : "nothing runs"}`);
   }
   const observed = result.observed;
   if (observed && typeof observed === "object") {
-    const reached = [...(observed.dns || []), ...(observed.network || [])].map(sanitize);
+    const reached = [...(observed.dns || []), ...(observed.network || [])].map(dataLine);
     lines.push(`  reached     ${reached.length ? reached.join(", ") : "nothing"}${observed.truncated ? " (trace cut, may be incomplete)" : ""}`);
-    if (Array.isArray(observed.programs) && observed.programs.length) lines.push(`  started     ${observed.programs.map(sanitize).join(", ")}`);
-    if (Array.isArray(observed.missing) && observed.missing.length) lines.push(`  not found   ${observed.missing.map(sanitize).join(", ")}`);
-    if (Array.isArray(observed.credentialsRead) && observed.credentialsRead.length) lines.push(`  read creds  ${observed.credentialsRead.map(sanitize).join(", ")} (decoys)`);
-    if (Array.isArray(observed.credentialsSent) && observed.credentialsSent.length) lines.push(`  SENT creds  ${observed.credentialsSent.map(sanitize).join("; ")} (decoys)`);
+    if (Array.isArray(observed.programs) && observed.programs.length) lines.push(`  started     ${observed.programs.map(dataLine).join(", ")}`);
+    if (Array.isArray(observed.missing) && observed.missing.length) lines.push(`  not found   ${observed.missing.map(dataLine).join(", ")}`);
+    if (Array.isArray(observed.credentialsRead) && observed.credentialsRead.length) lines.push(`  read creds  ${observed.credentialsRead.map(dataLine).join(", ")} (decoys)`);
+    if (Array.isArray(observed.credentialsSent) && observed.credentialsSent.length) lines.push(`  SENT creds  ${observed.credentialsSent.map(dataLine).join("; ")} (decoys)`);
   }
   // What the load did (one import after install), from the verified record when
   // there is one (0.8.3). Until then only the verdict's sentence mentioned it.
   const loaded = signer && facts && facts.load && typeof facts.load === "object" ? facts.load : result.onLoad;
   if (loaded && typeof loaded === "object" && loaded.ran && loaded.observed && typeof loaded.observed === "object") {
     const { reached, sent, read } = loadFindings({ load: loaded });
-    lines.push(`  on load     reached ${reached.length ? reached.map(sanitize).join(", ") : "nothing"}${loaded.observed.truncated ? " (trace cut, may be incomplete)" : ""}`);
-    if (read.length) lines.push(`  load read   ${read.map(sanitize).join(", ")} (decoys)`);
-    if (sent.length) lines.push(`  load SENT   ${sent.map(sanitize).join("; ")} (decoys)`);
+    lines.push(`  on load     reached ${reached.length ? reached.map(dataLine).join(", ") : "nothing"}${loaded.observed.truncated ? " (trace cut, may be incomplete)" : ""}`);
+    if (read.length) lines.push(`  load read   ${read.map(dataLine).join(", ")} (decoys)`);
+    if (sent.length) lines.push(`  load SENT   ${sent.map(dataLine).join("; ")} (decoys)`);
   }
   lines.push(`  executed    ${result.ran ? `yes (${sanitize(result.executable)})` : `no${result.notRunReason ? ` — ${sanitize(result.notRunReason)}` : ""}`}`);
   if (result.ran) lines.push(`  exit code   ${sanitize(result.exitCode)}`);
@@ -670,6 +808,7 @@ function render(result, artifactRef, signer, facts) {
   if (signed && signed.signature) {
     lines.push("", `  signed      ${sanitize(signed.algorithm)}, key ${sanitize(signed.keyId)}`);
     lines.push(signer ? `  verified    here, against the published key ${signer.keyId} (${signer.status})` : "  verified    no");
+    if (signer && result.fileCheck) lines.push(`  file        ${sanitize(result.fileCheck)}`);
     lines.push(`  keys        ${KEYS_URL}`);
     const page = recordPage(result);
     if (page) lines.push(`  record      ${page}`);

@@ -5,6 +5,7 @@ import { oddFields } from "../src/odd.js";
 
 // Signed payloads as production issued them on 2026-11-10 to 2026-11-12, cut to
 // the fields oddFields reads.
+/** @param {string} name */
 const ok = (name) => ({ name, status: "completed" });
 const quietObs = { dns: [], missing: [], network: [], programs: ["node"], truncated: false };
 

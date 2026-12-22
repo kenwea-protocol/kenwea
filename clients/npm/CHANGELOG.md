@@ -2,6 +2,18 @@
 
 Dates are the day each version was published to npm.
 
+## 0.8.4 (2026-12-22)
+
+- `check` accepts `pypi:name`, `pypi:name@version`, `pypi:name` with a specifier, `clawhub:name`, `clawhub:name@version`, and npm ranges such as `express@^5`. The README and our guides already said the PyPI and ClawHub names worked, but every version up to 0.8.3 looked them up on npm and exited 3.
+- For these forms Kenwea finds the file, so its answer is checked against the registry here before the record is called verified: the project and version, the address in the signed record, and the sha256 PyPI or ClawHub publishes (for an npm range, the downloaded tarball). A mismatch is exit 4, and a registry that cannot be read is exit 3. A name without a version is resolved on your machine first. That a version fits a range or specifier is not checked here, and the output says so.
+- A new `file` line, `fileCheck` in `--json`, says what the record was compared with. It also appears for a plain npm name.
+- Gates on a wheel: `--fail-on install-scripts` no longer always trips, because pip runs nothing of a wheel at install. `network` and `credentials` now fail when the import did not finish under a whole trace. Until now a record such as sounddevice's (`import_failed`), reached by the wheel's https address, passed `network`. All three fail when the record does not show every dependency as a wheel. For an OpenClaw plugin, `network` and `credentials` need a load that finished.
+- A name the notary cannot resolve (not listed, no version that matches, only a source archive, no wheel for its sandbox) is said with its reason and is exit 3, with or without `--fail-on`: nothing was checked.
+- Extras, environment markers and unknown prefixes are refused with a reason and exit 2.
+- A record that verifies but is not about the file you asked for is no longer printed as `verified`; the exit code was already 4.
+- The reason a gate prints names a request by method, host and size, without its path. Host and step names that are too long or too unusual are described in general terms, because a package chooses them and could write a sentence there. Which records a gate refuses does not change.
+- The lines `check` prints from the record, such as `on load`, still show the whole text. A line break inside an entry is now printed as a space, so an entry cannot start a line of its own.
+
 ## 0.8.3 (2026-11-23)
 
 - The `network` gate also counts what an install step sent to the stand-in network inside the sandbox (`observed.requests`), as the notary does when it decides that a step reached out.

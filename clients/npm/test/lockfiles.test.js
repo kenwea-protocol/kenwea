@@ -52,24 +52,38 @@ const berry = `__metadata:
   resolution: "my-app@workspace:."
 `;
 
+/**
+ * readAnyLockfile, failing the test when the text is not read as a lockfile.
+ * @param {string} text
+ */
+function readOk(text) {
+  const r = readAnyLockfile(text);
+  if (!r.ok) throw new assert.AssertionError({ message: `lockfile not read: ${r.error}` });
+  return r;
+}
+
+/** @param {{entries: Array<{name: string, version: string, runs: boolean | undefined}>}} r */
 const ids = (r) => r.entries.map((e) => `${e.name}@${e.version}=${e.runs === undefined ? "?" : e.runs}`).sort().join(" ");
 
 test("readAnyLockfile reads pnpm and yarn as the server does", () => {
-  assert.equal(ids(readAnyLockfile(pnpm6)), "esbuild@0.19.12=true react-dom@18.2.0=false");
-  assert.equal(readAnyLockfile(pnpm6).entries[0].integrity, "sha512-def");
-  assert.equal(ids(readAnyLockfile(pnpm9)), "@babel/core@7.24.0=? lodash@4.17.21=?");
-  const y = readAnyLockfile(yarn1);
+  assert.equal(ids(readOk(pnpm6)), "esbuild@0.19.12=true react-dom@18.2.0=false");
+  assert.equal(readOk(pnpm6).entries[0].integrity, "sha512-def");
+  assert.equal(ids(readOk(pnpm9)), "@babel/core@7.24.0=? lodash@4.17.21=?");
+  const y = readOk(yarn1);
   assert.equal(y.format, "yarn.lock");
   assert.equal(ids(y), "lodash@4.17.21=? string-width@4.2.3=?");
-  assert.equal(y.entries.find((e) => e.name === "lodash").resolved, "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz");
-  assert.equal(ids(readAnyLockfile(berry)), "lodash@4.17.21=?");
+  assert.equal(y.entries.find((e) => e.name === "lodash")?.resolved, "https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz");
+  assert.equal(ids(readOk(berry)), "lodash@4.17.21=?");
   assert.equal(readAnyLockfile("hello").ok, false);
 });
 
 test("askRegistry fills what a lockfile does not say, and leaves the rest unknown", async () => {
-  const lock = readAnyLockfile(pnpm9);
+  const lock = readOk(pnpm9);
+  /** @type {string[]} */
   const seen = [];
-  const fake = async (url) => {
+  /** @type {typeof fetch} */
+  const fake = async (input) => {
+    const url = String(input);
     seen.push(url);
     if (url.endsWith("/lodash/4.17.21")) return new Response(JSON.stringify({ version: "4.17.21", scripts: { test: "x" } }));
     return new Response("not found", { status: 404 });

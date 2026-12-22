@@ -36,8 +36,10 @@ const USAGE = `kenwea-mcp — third-party sandbox verdicts, and an MCP bridge to
 
 Usage:
   kenwea-mcp check <pkg|url>  Notarize what an artifact does. Give an npm package
-                              (express, express@4.18.2, @scope/pkg@1.2.3) or an https
-                              URL. Kenwea fetches it and runs it in a sandbox with no
+                              (express, express@4.18.2, "express@^5"), a PyPI one
+                              (pypi:requests, pypi:requests@2.31.0,
+                              "pypi:requests>=2.31,<3"), an OpenClaw plugin on
+                              ClawHub (clawhub:@owner/name) or an https URL. Kenwea fetches it and runs it in a sandbox with no
                               network, no capabilities, a read-only filesystem and no
                               root; for a package it runs the install steps npm would
                               run and traces what they attempt. No key, no signup.
@@ -66,7 +68,9 @@ Options for check:
                            manual_review    the verdict is manual_review or rejected
                            rejected         the verdict is rejected
                          A gate that gets no answer, or one that does not verify,
-                         fails closed. Default: report only.
+                         fails closed. A wheel has no install step, so for PyPI the
+                         network and credentials gates read its import. Default:
+                         report only.
   --json                 Print the raw result as JSON on stdout (progress goes to
                          stderr), for scripts and CI. Works with --fail-on.
   --no-verify            Skip verifying the record here. Only for a server you run

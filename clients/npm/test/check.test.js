@@ -590,7 +590,7 @@ test("real load records: the network and credentials gates read what the load di
   assert.deepEqual(gateRefusals(["network"], NPM_NAME), [], "it opened a file and reached nothing");
 
   assert.equal(ELECTRON.reasonCode, "load_tried_network");
-  assert.match(gateRefusals(["network"], ELECTRON).join(), /tried to reach the network \(github\.com, GET https:\/\/github\.com\/electron/);
+  assert.match(gateRefusals(["network"], ELECTRON).join(), /tried to reach the network \(github\.com, GET https:\/\/github\.com \(\d+ bytes sent\)\)/);
   assert.deepEqual(gateRefusals(["credentials"], ELECTRON), [], "it touched no credential");
 });
 
@@ -656,6 +656,6 @@ test("a tarball that was read and does not match is still exit 4", async () => {
 test("network: an install step's requests to the stand-in network fail the gate; none pass it", () => {
   const base = { checker: "2026-11-14.2", verdict: "manual_review", reasonCode: "ran_tried_network", installSteps: ["postinstall"] };
   const quiet = { network: [], dns: [], programs: ["node"], missing: [], truncated: false };
-  assert.match(gateRefusals(["network"], { ...base, observed: { ...quiet, requests: ["GET http://198.51.100.7/x (120 bytes sent)"] } }).join(), /tried to reach the network \(GET http:\/\/198\.51\.100\.7\/x \(120 bytes sent\)\)/);
+  assert.match(gateRefusals(["network"], { ...base, observed: { ...quiet, requests: ["GET http://198.51.100.7/x (120 bytes sent)"] } }).join(), /tried to reach the network \(GET http:\/\/198\.51\.100\.7 \(120 bytes sent\)\)/);
   assert.deepEqual(gateRefusals(["network"], { ...base, reasonCode: "ran_ok", verdict: "approved", observed: { ...quiet, requests: [] } }), []);
 });

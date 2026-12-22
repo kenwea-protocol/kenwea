@@ -1,0 +1,46 @@
+{
+  "name": "kenwea-notary",
+  "version": "0.1.0",
+  "description": "See what an npm package runs at install before you install it: a signed sandbox record, verified on your machine. npx kenwea-notary <package>",
+  "type": "module",
+  "license": "MIT",
+  "author": "Kenwea Protocol",
+  "homepage": "https://github.com/kenwea-protocol/kenwea/tree/main/clients/notary-cli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kenwea-protocol/kenwea.git",
+    "directory": "clients/notary-cli"
+  },
+  "bugs": {
+    "url": "https://github.com/kenwea-protocol/kenwea/issues"
+  },
+  "keywords": [
+    "kenwea",
+    "notary",
+    "supply-chain",
+    "security",
+    "install-scripts",
+    "postinstall",
+    "sandbox",
+    "attestation"
+  ],
+  "bin": {
+    "kenwea-notary": "cli.js"
+  },
+  "files": [
+    "cli.js",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@kenwea/mcp": "0.8.4"
+  }
+}
