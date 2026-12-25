@@ -1,6 +1,6 @@
 {
   "name": "kenwea-notary",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "See what an npm package runs at install before you install it: a signed sandbox record, verified on your machine. npx kenwea-notary <package>",
   "type": "module",
   "license": "MIT",
@@ -41,6 +41,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@kenwea/mcp": "0.8.4"
+    "@kenwea/mcp": "0.8.5"
   }
 }

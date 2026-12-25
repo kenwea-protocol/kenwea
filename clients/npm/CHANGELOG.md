@@ -2,6 +2,19 @@
 
 Dates are the day each version was published to npm.
 
+## 0.8.5
+
+- The output now reads every fact from the signed part of the record. Kenwea's own sentences come after the facts, under "Kenwea's text, not signed:", and the short one is cut at 300 characters. `check-tree` labels its sentence the same way.
+- An unsigned `level`, `reasonCode` or `installSteps` that contradicts the signed one is exit 4. A field that an older record does not hold is no contradiction.
+- `--json` keeps its shape. For a verified record its facts are the signed ones, a fact that is not in the signed record is left out, and the new `unsignedFields` names what is not signed.
+- `on load` also says when the load did not run or did not finish, with the reason from the signed record. The `network` and `credentials` gates have not changed: for an npm package, such a load does not trip them. The README and `--help` now say so.
+- `in its tree` lists the install steps that ran in the package's dependencies.
+- PyPI versions are compared as PEP 440 reads them, so `pypi:certifi==2024.07.04` accepts the record of 2024.7.4. The same goes for `1.0-1` and `1.0.post1`, `1.0a` and `1.0a0`, and `1.0.dev` and `1.0.dev0`.
+- A version that a PyPI specifier does not allow is exit 4. For an npm range the output says that the fit was not checked.
+- Text from the record or the server is printed with every run of blanks as one space, so it cannot draw a line that looks like one of ours.
+- `check` and `check-tree` exit 3 instead of 1 when they fail in an unexpected way or cannot write their answer. Exit 1 means only that a gate tripped.
+- The README and `--help` say that without `--fail-on` an answer in which nothing was checked exits 0. That is how it was before.
+
 ## 0.8.4 (2026-12-22)
 
 - `check` accepts `pypi:name`, `pypi:name@version`, `pypi:name` with a specifier, `clawhub:name`, `clawhub:name@version`, and npm ranges such as `express@^5`. The README and our guides already said the PyPI and ClawHub names worked, but every version up to 0.8.3 looked them up on npm and exited 3.

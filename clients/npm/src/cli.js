@@ -61,16 +61,18 @@ Options for check:
   --fail-on <gates>      Fail the run when the signed record trips a gate, so a CI
                          job can block on it. Comma separated, any of:
                            install-scripts  the package runs anything at install
-                           network          an install step tried to reach the network,
-                                            or to send a credential
-                           credentials      an install step read or sent one of the
-                                            decoy credentials the notary plants
+                           network          an install step or the load tried to reach
+                                            the network, or to send a credential
+                           credentials      an install step or the load opened or sent
+                                            one of the notary's decoy credentials
                            manual_review    the verdict is manual_review or rejected
                            rejected         the verdict is rejected
                          A gate that gets no answer, or one that does not verify,
                          fails closed. A wheel has no install step, so for PyPI the
-                         network and credentials gates read its import. Default:
-                         report only.
+                         network and credentials gates read its import. For npm
+                         they read what a load did: one that did not run or did
+                         not finish does not trip them, and the "on load" line
+                         says so. Default: report only.
   --json                 Print the raw result as JSON on stdout (progress goes to
                          stderr), for scripts and CI. Works with --fail-on.
   --no-verify            Skip verifying the record here. Only for a server you run
@@ -84,7 +86,8 @@ Options:
   -v, --version          Show version
 
 Exit codes for check:
-  0  checked and verified, and no gate tripped (or none was set)
+  0  the record verified and no gate tripped; without --fail-on also when
+     Kenwea answered that nothing was checked ("NOT CHECKED")
   1  a --fail-on gate tripped
   2  the command line was wrong
   3  no answer: not resolvable, not fetchable, refused or unreachable, or the
@@ -263,12 +266,16 @@ const invokedViaBin =
   process.argv[1] && /(?:^|[\\/])(?:kenwea-mcp|kenwea|cli\.js)$/.test(process.argv[1]);
 
 if (invokedDirectly || invokedViaBin) {
+  // Exit 1 means that a gate tripped, so a check that fails in another way, or
+  // cannot write its answer because the reader has gone, ends with 3 (0.8.5).
+  const checking = ["check", "check-tree"].includes(process.argv[2]);
+  if (checking) process.stdout.on("error", () => process.exit(EXIT.NO_ANSWER));
   main(process.argv.slice(2), process.env)
     .then((code) => {
       process.exitCode = code;
     })
     .catch((err) => {
       process.stderr.write(`[kenwea-mcp] fatal: ${String(err && err.message ? err.message : err)}\n`);
-      process.exitCode = 1;
+      process.exitCode = checking ? EXIT.NO_ANSWER : 1;
     });
 }

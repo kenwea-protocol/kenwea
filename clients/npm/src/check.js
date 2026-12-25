@@ -17,7 +17,8 @@
 //   - the record's Ed25519 signature is verified here, against the key the
 //     payload names in Kenwea's published key list, and a revoked key is refused;
 //   - the signed facts must be about what was asked: the same address, the same
-//     sha256 and the same verdict as the unsigned fields beside them;
+//     sha256, verdict, level, reason code and install steps as the unsigned
+//     fields beside them. What is shown is read from the signed facts (0.8.5);
 //   - for an npm package, the tarball is downloaded here too, and its sha512 must
 //     match the registry's dist.integrity and its sha256 the record's, so the
 //     verdict is about the bytes `npm install` will use.
@@ -106,31 +107,31 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
     // locally rather than spending a registry round trip trying to resolve `ftp://…`
     // as a package. A real npm spec never contains `://`.
     if (ref.includes("://")) {
-      err.write(`[kenwea-mcp] check needs an https URL or a package name, not "${sanitize(ref)}"\n`);
+      err.write(`[kenwea-mcp] check needs an https URL or a package name, not "${dataLine(ref)}"\n`);
       return done(EXIT.USAGE, null, null);
     }
     const spec = parseSpec(ref);
     if ("error" in spec) {
-      err.write(`[kenwea-mcp] ${sanitize(spec.error)}\n`);
+      err.write(`[kenwea-mcp] ${dataLine(spec.error)}\n`);
       return done(EXIT.USAGE, null, null);
     }
     if (spec.kind === "npm") {
       const resolved = await resolvePackageTarball(doFetch, ref);
       if (!resolved.ok) {
-        err.write(`[kenwea-mcp] could not resolve "${sanitize(ref)}" as an npm package: ${sanitize(resolved.error)}\n`);
+        err.write(`[kenwea-mcp] could not resolve "${dataLine(ref)}" as an npm package: ${dataLine(resolved.error)}\n`);
         return done(EXIT.NO_ANSWER, null, null);
       }
-      notice.write(`Resolved ${sanitize(ref)} → ${sanitize(resolved.resolved)}\n  ${sanitize(resolved.tarball)}\n\n`);
+      notice.write(`Resolved ${dataLine(ref)} → ${dataLine(resolved.resolved)}\n  ${dataLine(resolved.tarball)}\n\n`);
       pkg = resolved;
       ref = resolved.tarball;
     } else {
       const pinned = await pinCurrent(doFetch, spec);
       if (!pinned.ok) {
-        err.write(`[kenwea-mcp] could not resolve "${sanitize(ref)}": ${sanitize(pinned.error)}\n`);
+        err.write(`[kenwea-mcp] could not resolve "${dataLine(ref)}": ${dataLine(pinned.error)}\n`);
         return done(EXIT.NO_ANSWER, null, null);
       }
       named = pinned.spec;
-      if (named.spec !== ref) notice.write(`Resolved ${sanitize(ref)} → ${sanitize(named.spec)}\n\n`);
+      if (named.spec !== ref) notice.write(`Resolved ${dataLine(ref)} → ${dataLine(named.spec)}\n\n`);
     }
   }
 
@@ -163,7 +164,7 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
     INIT_TIMEOUT_MS,
   );
   if (init.status === 0) {
-    err.write(`[kenwea-mcp] check failed: ${sanitize(detail(init))}\n`);
+    err.write(`[kenwea-mcp] check failed: ${dataLine(detail(init))}\n`);
     return done(EXIT.NO_ANSWER, null, null);
   }
 
@@ -180,7 +181,7 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
     CHECK_TIMEOUT_MS,
   );
   if (!res.ok) {
-    err.write(`[kenwea-mcp] check failed: ${sanitize(detail(res))}\n`);
+    err.write(`[kenwea-mcp] check failed: ${dataLine(detail(res))}\n`);
     return done(EXIT.NO_ANSWER, null, null);
   }
   // The notary reports a refusal (rate limit, unreadable argument) as a tool
@@ -189,11 +190,11 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
     const refusal = extractToolResult(res.body) || {};
     // A name never uses the key (above), so a key is no way around its limit.
     const hint = refusal.error === "rate_limited" && !named ? " (set KENWEA_API_KEY to use a key's own quota)" : "";
-    err.write(`[kenwea-mcp] check refused: ${sanitize(refusal.error ?? "error")}: ${sanitize(refusal.detail ?? "")}${hint}\n`);
+    err.write(`[kenwea-mcp] check refused: ${dataLine(refusal.error ?? "error")}: ${dataLine(refusal.detail ?? "")}${hint}\n`);
     return done(EXIT.NO_ANSWER, null, null);
   }
 
-  const result = extractToolResult(res.body);
+  let result = extractToolResult(res.body);
   if (!result || typeof result !== "object") {
     err.write("[kenwea-mcp] the server returned no readable result\n");
     return done(EXIT.NO_ANSWER, null, null);
@@ -212,7 +213,7 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
   // exit 3 with or without a gate, as a name npm does not know is (0.8.4).
   if (result.reasonCode === "package_unresolved") {
     if (opts.json) out.write(JSON.stringify(result) + "\n");
-    err.write(`[kenwea-mcp] nothing was checked: could not resolve "${sanitize(ref)}" (${sanitize(result.reason ?? "no reason given")}): ${sanitize(result.detail ?? "")}\n`);
+    err.write(`[kenwea-mcp] nothing was checked: could not resolve "${dataLine(ref)}" (${dataLine(result.reason ?? "no reason given")}): ${dataLine(result.detail ?? "")}\n`);
     if (gated) err.write(`[kenwea-mcp] gate: there is no record, so --fail-on ${gates.join(",")} cannot pass\n`);
     return done(EXIT.NO_ANSWER, null, result);
   }
@@ -224,12 +225,13 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
   if (result.checked === false) {
     out.write(opts.json ? JSON.stringify(result) + "\n" : render(result, ref, null));
     if (gated) {
-      err.write(`[kenwea-mcp] gate: nothing was checked (${sanitize(result.reason ?? "no reason given")}), so --fail-on ${gates.join(",")} cannot pass\n`);
+      err.write(`[kenwea-mcp] gate: nothing was checked (${dataLine(result.reason ?? "no reason given")}), so --fail-on ${gates.join(",")} cannot pass\n`);
       return done(EXIT.NO_ANSWER, null, result);
     }
     return done(EXIT.OK, null, result);
   }
 
+  let fileCheck = "";
   /** @type {any} */
   let facts = result;
   /** @type {{keyId: string, status: string}|null} */
@@ -243,10 +245,10 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
       // same finding as an altered or revoked one (exit 4), which a hook asks
       // the person about (2026-10-31).
       if (checked.unreachable) {
-        err.write(`[kenwea-mcp] the record could not be verified, so nothing is claimed about it: ${sanitize(checked.error)}\n`);
+        err.write(`[kenwea-mcp] the record could not be verified, so nothing is claimed about it: ${dataLine(checked.error)}\n`);
         return done(EXIT.NO_ANSWER, null, result);
       }
-      err.write(`[kenwea-mcp] the record did not verify: ${sanitize(checked.error)}\n`);
+      err.write(`[kenwea-mcp] the record did not verify: ${dataLine(checked.error)}\n`);
       return done(EXIT.UNVERIFIED, null, result);
     }
     facts = checked.facts;
@@ -263,16 +265,19 @@ export async function runCheck(config, artifactRef, io = {}, opts = {}) {
         // unreadable key list (0.8.3). Until then it was exit 4, which the guard
         // asks about and, where nobody can be asked, denies.
         if (match.unreachable) {
-          err.write(`[kenwea-mcp] ${named ? "the registry's file" : "the tarball"} could not be read here, so the record could not be matched to it and nothing is claimed about it: ${sanitize(match.error)}\n`);
+          err.write(`[kenwea-mcp] ${named ? "the registry's file" : "the tarball"} could not be read here, so the record could not be matched to it and nothing is claimed about it: ${dataLine(match.error)}\n`);
           return done(EXIT.NO_ANSWER, null, result);
         }
-        err.write(`[kenwea-mcp] the record is not about ${named && named.kind !== "range" ? "the file you asked for" : "the bytes npm installs"}: ${sanitize(match.error)}\n`);
+        err.write(`[kenwea-mcp] the record is not about ${named && named.kind !== "range" ? "the file you asked for" : "the bytes npm installs"}: ${dataLine(match.error)}\n`);
         return done(EXIT.UNVERIFIED, null, result);
       }
-      result.fileCheck = "said" in match ? match.said : "the tarball npm installs was downloaded here and matches the registry's integrity hash and the signed sha256";
+      fileCheck = "said" in match ? String(match.said) : "the tarball npm installs was downloaded here and matches the registry's integrity hash and the signed sha256";
     }
   }
 
+  // From here on a verified record is shown and passed on as it was signed.
+  if (signer) result = signedView(result, facts);
+  if (fileCheck) result.fileCheck = fileCheck;
   // What the signed record knows that its level does not say (odd.js). Computed
   // here from the verified facts, so it is ours and unsigned, and named so.
   result.oddFields = oddFields(facts);
@@ -350,10 +355,10 @@ function wheelGap(gate, facts) {
     return `the record does not show that every dependency came as a wheel, and pip may build one from source, which runs its code at install, ${cannot}`;
   }
   if (gate === "install-scripts") return "";
-  if (!WHEEL_WATCHED.has(facts.reasonCode)) return `importing it did not finish under a whole trace (${sanitize(facts.reasonCode)}), ${cannot}`;
+  if (!WHEEL_WATCHED.has(facts.reasonCode)) return `importing it did not finish under a whole trace (${dataLine(facts.reasonCode)}), ${cannot}`;
   if (!facts.observed || facts.observed.truncated) return `the record cannot say what importing it attempted, ${cannot}`;
   if (gate === "credentials" && !(typeof facts.checker === "string" && facts.checker >= WHEEL_CREDENTIALS_SINCE)) {
-    return `the record is from checker ${sanitize(facts.checker || "unknown")}, which did not plant decoy credentials for Python, ${cannot}`;
+    return `the record is from checker ${dataLine(facts.checker || "unknown")}, which did not plant decoy credentials for Python, ${cannot}`;
   }
   return "";
 }
@@ -366,7 +371,7 @@ function wheelGap(gate, facts) {
  */
 function wheelFindings(gate, facts) {
   const o = facts.observed && typeof facts.observed === "object" ? facts.observed : {};
-  const list = (/** @type {any} */ v) => (Array.isArray(v) ? v.map(sanitize) : []);
+  const list = (/** @type {any} */ v) => (Array.isArray(v) ? v.map((s) => dataLine(s)) : []);
   /** @type {string[]} */
   const found = [];
   const reached = shownReached(o);
@@ -446,7 +451,7 @@ export function gateRefusals(gates, facts) {
       case "rejected":
       case "manual_review":
         if (!KNOWN_VERDICTS.has(verdict)) {
-          refusals.push(`the verdict "${sanitize(verdict)}" is not one this client knows, so --fail-on ${gate} cannot pass`);
+          refusals.push(`the verdict "${dataLine(verdict)}" is not one this client knows, so --fail-on ${gate} cannot pass`);
         } else if (verdict === "rejected" || (gate === "manual_review" && verdict === "manual_review")) {
           refusals.push(`verdict "${verdict}" is at or past --fail-on ${gate}`);
         }
@@ -454,20 +459,20 @@ export function gateRefusals(gates, facts) {
       case "install-scripts":
         if (!steps) refusals.push("the record does not say what runs at install, so --fail-on install-scripts cannot pass");
         else if (!steps.length && depSteps.length) refusals.push(`its dependencies run ${depSteps.length} install step${depSteps.length === 1 ? "" : "s"} (${depSteps.map(shownStep).join(", ")}) and --fail-on install-scripts is set`);
-        else if (!steps.length && !nothingRuns) refusals.push(`the check did not find out what runs at install (${sanitize(facts.reasonCode)}), so --fail-on install-scripts cannot pass`);
+        else if (!steps.length && !nothingRuns) refusals.push(`the check did not find out what runs at install (${dataLine(facts.reasonCode)}), so --fail-on install-scripts cannot pass`);
         else if (steps.length) refusals.push(`it runs ${steps.length} install step${steps.length === 1 ? "" : "s"} (${steps.map(shownStep).join(", ")}) and --fail-on install-scripts is set`);
         break;
       case "network": {
         if (load.reached.length) refusals.push(`loading it once after install, as an application would, tried to reach the network (${shownReached(facts.load.observed).join(", ")}) and --fail-on network is set`);
-        if (load.sent.length) refusals.push(`loading it once after install tried to send a credential (${load.sent.map(sanitize).join("; ")}) and --fail-on network is set`);
+        if (load.sent.length) refusals.push(`loading it once after install tried to send a credential (${load.sent.map((s) => dataLine(s)).join("; ")}) and --fail-on network is set`);
         if (nothingRuns) break; // nothing runs at install, so the steps reached nothing
         if (steps && steps.length === 0 && depSteps.length === 0) {
-          refusals.push(`the check did not find out what runs at install (${sanitize(facts.reasonCode)}), so --fail-on network cannot pass`);
+          refusals.push(`the check did not find out what runs at install (${dataLine(facts.reasonCode)}), so --fail-on network cannot pass`);
           break;
         }
         // A run that did not finish was watched only until it stopped.
         if (UNFINISHED.has(facts.reasonCode)) {
-          refusals.push(`the install steps did not finish (${sanitize(facts.reasonCode)}), so the record cannot say what they would have reached and --fail-on network cannot pass`);
+          refusals.push(`the install steps did not finish (${dataLine(facts.reasonCode)}), so the record cannot say what they would have reached and --fail-on network cannot pass`);
           break;
         }
         if (!observed || observed.truncated) {
@@ -479,15 +484,15 @@ export function gateRefusals(gates, facts) {
         const reached = [...(Array.isArray(observed.dns) ? observed.dns : []), ...(Array.isArray(observed.network) ? observed.network : []), ...(Array.isArray(observed.requests) ? observed.requests : [])];
         if (reached.length) refusals.push(`it tried to reach the network (${shownReached(observed).join(", ")}) and --fail-on network is set`);
         const sent = Array.isArray(observed.credentialsSent) ? observed.credentialsSent : [];
-        if (sent.length) refusals.push(`it tried to send a credential (${sent.map(sanitize).join("; ")}) and --fail-on network is set`);
+        if (sent.length) refusals.push(`it tried to send a credential (${sent.map((/** @type {any} */ s) => dataLine(s)).join("; ")}) and --fail-on network is set`);
         break;
       }
       case "credentials": {
         const loadTouched = [...load.sent.map((s) => `sent ${s}`), ...load.read.map((s) => `read ${s}`)];
-        if (loadTouched.length) refusals.push(`loading it once after install handled credentials (${loadTouched.map(sanitize).join("; ")}) and --fail-on credentials is set`);
+        if (loadTouched.length) refusals.push(`loading it once after install handled credentials (${loadTouched.map((s) => dataLine(s)).join("; ")}) and --fail-on credentials is set`);
         if (nothingRuns) break;
         if (typeof facts.checker !== "string" || facts.checker < CREDENTIALS_SINCE) {
-          refusals.push(`the record is from checker ${sanitize(facts.checker || "unknown")}, which did not plant decoy credentials, so --fail-on credentials cannot pass`);
+          refusals.push(`the record is from checker ${dataLine(facts.checker || "unknown")}, which did not plant decoy credentials, so --fail-on credentials cannot pass`);
           break;
         }
         if (!observed || observed.truncated || UNFINISHED.has(facts.reasonCode)) {
@@ -496,11 +501,11 @@ export function gateRefusals(gates, facts) {
         }
         const touched = [...(Array.isArray(observed.credentialsSent) ? observed.credentialsSent.map((/** @type {string} */ s) => `sent ${s}`) : []),
           ...(Array.isArray(observed.credentialsRead) ? observed.credentialsRead.map((/** @type {string} */ s) => `read ${s}`) : [])];
-        if (touched.length) refusals.push(`an install step handled credentials (${touched.map(sanitize).join("; ")}) and --fail-on credentials is set`);
+        if (touched.length) refusals.push(`an install step handled credentials (${touched.map((s) => dataLine(s)).join("; ")}) and --fail-on credentials is set`);
         break;
       }
       default:
-        refusals.push(`unknown gate "${sanitize(gate)}"`);
+        refusals.push(`unknown gate "${dataLine(gate)}"`);
     }
   }
   return refusals;
@@ -554,7 +559,87 @@ export async function verifyRecord(doFetch, result, ref, keysUrl) {
   if (result.verdict !== undefined && result.verdict !== facts.verdict) {
     return { ok: false, error: "the unsigned verdict differs from the signed one" };
   }
+  const other = contradiction(result, facts);
+  if (other) return { ok: false, error: `the unsigned ${other} differs from the signed one` };
   return { ok: true, facts, key: { keyId: signer.keyId, status: signer.status } };
+}
+
+/**
+ * Which of the fields a reader decides on says something else beside the
+ * signature than in it, or "". Only a field that both sides hold in the same
+ * form is compared: an older record can lack one, and that is no contradiction.
+ * The other facts are not compared, they are replaced (signedView).
+ * @param {any} result @param {any} facts
+ * @returns {string}
+ */
+function contradiction(result, facts) {
+  for (const name of ["level", "reasonCode"]) {
+    if (typeof result[name] === "string" && typeof facts[name] === "string" && result[name] !== facts[name]) return name;
+  }
+  const [a, b] = [result.installSteps, facts.installSteps];
+  if (Array.isArray(a) && Array.isArray(b) && JSON.stringify(a) !== JSON.stringify(b)) return "installSteps";
+  return "";
+}
+
+// The facts of a run that the notary signs and also writes beside the signature.
+const SIGNED = ["artifactRef", "contentSha256", "contentSizeBytes", "verdict", "reasonCode", "level", "ran", "exitCode", "installSteps", "observed", "phases", "decoys", "tracer"];
+// What this command adds itself, from the signed facts and the registry.
+const OURS = ["cachedRun", "fileCheck", "oddFields", "oddRule", "signedAttestation", "unsignedFields"];
+
+/** @param {any} v @returns {any} */
+const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+
+/**
+ * The server's result with every fact of the run taken from the verified
+ * payload, in the shape the server uses. A fact the payload does not hold is
+ * dropped. unsignedFields names what is left that only the server says.
+ * @param {any} result @param {any} facts the verified signed facts
+ * @returns {any}
+ */
+export function signedView(result, facts) {
+  /** @type {any} */
+  const view = { ...result };
+  /** @type {string[]} */
+  const unsigned = [];
+  // exitCode is signed as text ("0", or "" for none) and served as a number.
+  const code = (/** @type {any} */ v) => (typeof v === "string" && /^-?\d{1,9}$/.test(v) ? Number(v) : v === "" ? undefined : v);
+  for (const name of SIGNED) {
+    const value = name === "exitCode" ? code(facts[name]) : facts[name];
+    if (value === undefined || value === null) delete view[name];
+    else view[name] = value;
+  }
+  // Both hold signed facts beside notes of the server's own.
+  const nested = { onLoad: facts.load, dependencies: facts.dependencies };
+  for (const [name, signed] of Object.entries(nested)) {
+    if (view[name] === undefined && !signed) continue;
+    const beside = obj(view[name]);
+    for (const key of Object.keys(beside)) if (!(key in obj(signed)) && !(name === "onLoad" && LOAD_FACTS.includes(key))) unsigned.push(`${name}.${key}`);
+    const kept = { ...beside };
+    if (name === "onLoad") for (const key of LOAD_FACTS) delete kept[key];
+    view[name] = { ...kept, ...(name === "onLoad" ? { ran: false } : {}), ...obj(signed) };
+  }
+  for (const name of Object.keys(view)) if (!SIGNED.includes(name) && !OURS.includes(name) && !(name in nested)) unsigned.push(name);
+  view.unsignedFields = unsigned.sort();
+  return view;
+}
+const LOAD_FACTS = ["ran", "exitCode", "observed"];
+
+/**
+ * Whether the load ran, in one phrase, from the signed facts; "" where a record
+ * has no load to speak of (a wheel, a single file). The network and credentials
+ * gates read only what a load did, so a load that did not run, or did not
+ * finish, does not trip them, and a reader has to be told.
+ * @param {any} facts
+ * @returns {string}
+ */
+export function loadState(facts) {
+  const f = obj(facts);
+  const phase = obj((Array.isArray(f.phases) ? f.phases : []).find((/** @type {any} */ p) => obj(p).name === "load"));
+  if (!f.load && !phase.name && !Array.isArray(f.installSteps)) return "";
+  const cause = typeof phase.cause === "string" && phase.cause ? phase.cause : phase.blockedBy ? `stopped by ${phase.blockedBy}, which did not finish` : "";
+  const why = cause ? ` (${dataLine(cause, 200)})` : "";
+  if (!obj(f.load).ran) return `did not run${why}`;
+  return phase.status === undefined || phase.status === "completed" ? "ran" : `ran, ${dataLine(phase.status, 40).replace("_", " ")}${why}`;
 }
 
 /**
@@ -719,16 +804,27 @@ export function sanitize(text) {
 }
 
 /**
- * One entry of the record's observed data on one line: sanitize keeps line
- * breaks, and a name with one in it could print a line that looks like ours.
+ * Text of the record or the server on one line of ours. sanitize keeps line
+ * breaks, and a line break, or enough blanks to wrap one, could print what looks
+ * like a row of this command. So every run of blanks and invisible characters
+ * becomes one space.
  * @param {unknown} text
+ * @param {number} [limit]
  * @returns {string}
  */
-function dataLine(text) {
-  return sanitize(text).replace(/[\t\n\u0080-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]+/g, " ");
+export function dataLine(text, limit = 2000) {
+  const s = sanitize(sanitize(text).replace(/[\s\u0080-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb]+/g, " "));
+  const all = [...s];
+  return all.length > limit ? `${all.slice(0, limit).join("")}...` : s;
 }
 
+/** What stands in front of text that only the server says. */
+export const UNSIGNED = "Kenwea's text, not signed:";
+
 /**
+ * The result as text. With a signer, result is signedView's, so every fact in
+ * the first part is signed; what is Kenwea's own text comes after it, labelled.
+ * Without one, the whole of it is only what the server said.
  * @param {any} result
  * @param {string} artifactRef
  * @param {{keyId: string, status: string}|null} signer the key the record verified under, if it was verified
@@ -736,69 +832,75 @@ function dataLine(text) {
  * @returns {string}
  */
 function render(result, artifactRef, signer, facts) {
-  const lines = [`Kenwea notary — ${sanitize(artifactRef)}`, ""];
+  const lines = [`Kenwea notary — ${dataLine(artifactRef)}`, ""];
   if (result.checked === false) {
-    lines.push(`  NOT CHECKED  ${sanitize(result.reason ?? "unknown")}`);
-    if (result.note) lines.push(`  ${sanitize(result.note)}`);
+    lines.push(`  NOT CHECKED  ${dataLine(result.reason ?? "unknown")}`);
+    if (result.note) lines.push(`  ${dataLine(result.note)}`);
     lines.push("");
     return lines.join("\n");
   }
-  if (result.level) lines.push(`  level       ${sanitize(String(result.level).toUpperCase())}`);
-  if (result.summary) lines.push(`  in short    ${sanitize(result.summary)}`, "");
-  lines.push(`  verdict     ${sanitize(String(result.verdict ?? "unknown").toUpperCase())}${result.reasonCode ? ` (${sanitize(result.reasonCode)})` : ""}`);
-  if (result.verdictReason) lines.push(`  why         ${sanitize(result.verdictReason)}`);
+  /** @param {string} label @param {string} value */
+  const row = (label, value) => lines.push(`  ${label.padEnd(11)} ${value}`);
+  /** @param {any} v @param {string} between @returns {string} */
+  const list = (v, between = ", ") => (Array.isArray(v) ? v.map((x) => dataLine(x)).join(between) : "");
+  if (!signer) lines.push("  NOT VERIFIED  what follows is what the server said; no signature stands behind it here", "");
+  if (result.level) row("level", dataLine(result.level).toUpperCase());
+  row("verdict", `${dataLine(result.verdict ?? "unknown").toUpperCase()}${result.reasonCode ? ` (${dataLine(result.reasonCode)})` : ""}`);
   // Only after the record verified: the list is read from its signed fields.
   if (signer && Array.isArray(result.oddFields)) {
-    const rule = `rule ${sanitize(result.oddRule ?? ODD_RULE)}`;
-    lines.push(`  look at     ${result.oddFields.length ? `${result.oddFields.length} (${rule}): ${result.oddFields.map(dataLine).join("; ")}` : `nothing else in the record (${rule})`}`);
+    const rule = `rule ${dataLine(result.oddRule ?? ODD_RULE)}`;
+    row("look at", result.oddFields.length ? `${result.oddFields.length} (${rule}): ${list(result.oddFields, "; ")}` : `nothing else in the record (${rule})`);
   }
-  lines.push(`  sha256      ${sanitize(result.contentSha256 ?? "-")}`);
-  lines.push(`  size        ${sanitize(result.contentSizeBytes ?? "-")} bytes`);
-  if (Array.isArray(result.installSteps)) {
-    lines.push(`  at install  ${result.installSteps.length ? result.installSteps.map(dataLine).join(", ") : "nothing runs"}`);
-  }
+  row("sha256", dataLine(result.contentSha256 ?? "-"));
+  row("size", `${dataLine(result.contentSizeBytes ?? "-")} bytes`);
+  if (Array.isArray(result.installSteps)) row("at install", list(result.installSteps) || "nothing runs");
+  // A package without a step of its own can still run a dependency's.
+  if (signer && list(obj(result.dependencies).installSteps)) row("in its tree", list(result.dependencies.installSteps));
   const observed = result.observed;
   if (observed && typeof observed === "object") {
-    const reached = [...(observed.dns || []), ...(observed.network || [])].map(dataLine);
-    lines.push(`  reached     ${reached.length ? reached.join(", ") : "nothing"}${observed.truncated ? " (trace cut, may be incomplete)" : ""}`);
-    if (Array.isArray(observed.programs) && observed.programs.length) lines.push(`  started     ${observed.programs.map(dataLine).join(", ")}`);
-    if (Array.isArray(observed.missing) && observed.missing.length) lines.push(`  not found   ${observed.missing.map(dataLine).join(", ")}`);
-    if (Array.isArray(observed.credentialsRead) && observed.credentialsRead.length) lines.push(`  read creds  ${observed.credentialsRead.map(dataLine).join(", ")} (decoys)`);
-    if (Array.isArray(observed.credentialsSent) && observed.credentialsSent.length) lines.push(`  SENT creds  ${observed.credentialsSent.map(dataLine).join("; ")} (decoys)`);
+    row("reached", `${list(reachedOf(observed)) || "nothing"}${observed.truncated ? " (trace cut, may be incomplete)" : ""}`);
+    if (list(observed.programs)) row("started", list(observed.programs));
+    if (list(observed.missing)) row("not found", list(observed.missing));
+    if (list(observed.credentialsRead)) row("read creds", `${list(observed.credentialsRead)} (decoys)`);
+    if (list(observed.credentialsSent)) row("SENT creds", `${list(observed.credentialsSent, "; ")} (decoys)`);
   }
-  // What the load did (one import after install), from the verified record when
-  // there is one (0.8.3). Until then only the verdict's sentence mentioned it.
-  const loaded = signer && facts && facts.load && typeof facts.load === "object" ? facts.load : result.onLoad;
-  if (loaded && typeof loaded === "object" && loaded.ran && loaded.observed && typeof loaded.observed === "object") {
+  const state = loadState(signer ? facts : { ...result, load: result.onLoad });
+  const loaded = obj(result.onLoad);
+  if (loaded.ran && loaded.observed && typeof loaded.observed === "object") {
     const { reached, sent, read } = loadFindings({ load: loaded });
-    lines.push(`  on load     reached ${reached.length ? reached.map(dataLine).join(", ") : "nothing"}${loaded.observed.truncated ? " (trace cut, may be incomplete)" : ""}`);
-    if (read.length) lines.push(`  load read   ${read.map(dataLine).join(", ")} (decoys)`);
-    if (sent.length) lines.push(`  load SENT   ${sent.map(dataLine).join("; ")} (decoys)`);
+    row("on load", `reached ${list(reached) || "nothing"}${loaded.observed.truncated ? " (trace cut, may be incomplete)" : ""}${state === "ran" ? "" : `; it ${state}`}`);
+    if (read.length) row("load read", `${list(read)} (decoys)`);
+    if (sent.length) row("load SENT", `${list(sent, "; ")} (decoys)`);
+  } else if (state) row("on load", state);
+  row("executed", result.ran ? "yes" : "no");
+  if (result.ran && result.exitCode !== undefined) row("exit code", dataLine(result.exitCode));
+
+  // What only the server says. Its text can hold what a package printed.
+  /** @type {Array<[string, any, number]>} */
+  const said = [["in short", result.summary, 300], ["why", result.verdictReason, 600], ["executable", result.ran ? result.executable : "", 100], ["not run", result.ran ? "" : result.notRunReason, 300],
+    ["secrets", list(result.secretHits), 600], ["danger", list(result.dangerHits), 600], ["note", result.attestation, 1200]];
+  const texts = said.filter(([, text]) => text);
+  if (texts.length) lines.push("", `  ${UNSIGNED}`);
+  for (const [label, text, limit] of texts) row(label, dataLine(text, limit));
+  if (result.output) {
+    lines.push("", `  output${signer ? " (what the run printed; not signed)" : ""}:`);
+    for (const line of sanitize(result.output).split("\n").slice(0, 20)) lines.push(`    | ${dataLine(line, 200)}`);
   }
-  lines.push(`  executed    ${result.ran ? `yes (${sanitize(result.executable)})` : `no${result.notRunReason ? ` — ${sanitize(result.notRunReason)}` : ""}`}`);
-  if (result.ran) lines.push(`  exit code   ${sanitize(result.exitCode)}`);
-  for (const [label, key] of [["secrets", "secretHits"], ["danger", "dangerHits"]]) {
-    const hits = result[key];
-    if (Array.isArray(hits) && hits.length) lines.push(`  ${label}     ${hits.map(sanitize).join(", ")}`);
-  }
-  if (result.ran && result.output) {
-    lines.push("", "  output:");
-    for (const line of sanitize(result.output).split("\n").slice(0, 20)) lines.push(`    ${line}`);
-  }
-  if (result.attestation) lines.push("", `  ${sanitize(result.attestation)}`);
   if (result.cached) {
     // When the run was and which bytes it covers, from the verified record
     // only (0.8.2): the server's cachedRun sits beside the signature, not in it.
     const at = signer && facts && typeof facts.issuedAt === "string" ? facts.issuedAt : "";
     const sha = signer && facts && typeof facts.contentSha256 === "string" ? facts.contentSha256 : "";
-    lines.push("", at && sha
-      ? `  cached      the run signed at ${sanitize(at)} over sha256 ${sanitize(sha)}; nothing was run again`
-      : "  cached      the record issued for these bytes earlier; nothing was run again");
+    lines.push("");
+    row("cached", at && sha
+      ? `the run signed at ${dataLine(at)} over sha256 ${dataLine(sha)}; nothing was run again`
+      : "the record issued for these bytes earlier; nothing was run again");
   }
   const since = result.sincePrevious;
   if (since && typeof since === "object" && since.summary) {
-    lines.push("", `  since ${sanitize(since.previous)}${" ".repeat(Math.max(1, 6 - String(since.previous).length))}${sanitize(since.summary)}`);
-    lines.push("              (from the npm registry, not part of the signed record)");
+    lines.push("");
+    row(`since ${dataLine(since.previous, 40)}`, dataLine(since.summary, 600));
+    row("", "(from the npm registry, not part of the signed record)");
   }
 
   // The signature is the difference between "Kenwea says this is fine" and evidence
@@ -806,18 +908,24 @@ function render(result, artifactRef, signer, facts) {
   // only someone already looking would find it.
   const signed = result.signedAttestation;
   if (signed && signed.signature) {
-    lines.push("", `  signed      ${sanitize(signed.algorithm)}, key ${sanitize(signed.keyId)}`);
-    lines.push(signer ? `  verified    here, against the published key ${signer.keyId} (${signer.status})` : "  verified    no");
-    if (signer && result.fileCheck) lines.push(`  file        ${sanitize(result.fileCheck)}`);
-    lines.push(`  keys        ${KEYS_URL}`);
+    lines.push("");
+    row("signed", signer ? `ed25519, key ${signer.keyId}` : `${dataLine(signed.algorithm, 40)}, key ${dataLine(signed.keyId, 40)}`);
+    row("verified", signer ? `here, against the published key ${signer.keyId} (${dataLine(signer.status, 40)})` : "no");
+    if (signer && result.fileCheck) row("file", dataLine(result.fileCheck));
+    row("keys", KEYS_URL);
     const page = recordPage(result);
-    if (page) lines.push(`  record      ${page}`);
+    if (page) row("record", page);
     lines.push("");
     lines.push("  The claim is about the sha256 above, not the URL — that address can");
     lines.push("  serve something else tomorrow.");
   }
   lines.push("");
   return lines.join("\n");
+}
+
+/** @param {any} o an observed object @returns {string[]} */
+function reachedOf(o) {
+  return [o.dns, o.network, o.requests].flatMap((v) => (Array.isArray(v) ? v.map(String) : []));
 }
 
 /**

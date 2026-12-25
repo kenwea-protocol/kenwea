@@ -9,6 +9,8 @@
 // the registry publishes for it is the signed one. What was not checked is said
 // in the same sentence.
 
+import { allows, sameVersion } from "./pep440.js";
+
 const TIMEOUT_MS = 30_000;
 
 /**
@@ -87,14 +89,6 @@ export async function pinCurrent(doFetch, t) {
   return { ok: true, spec: { ...t, version, spec: `${t.kind}:${t.name}@${version}` } };
 }
 
-/** One spelling for the versions PEP 440 reads as the same release. @param {string} v */
-function pyVersion(v) {
-  return v.toLowerCase().replace(/^v/, "")
-    .replace(/[-_.]?(alpha|beta|preview|pre|rc|a|b|c)[-_.]?(?=\d|$)/, (_, /** @type {string} */ p) => ({ alpha: "a", beta: "b", c: "rc", pre: "rc", preview: "rc" })[p] ?? p)
-    .replace(/[-_.]?(post|dev)[-_.]?/g, ".$1")
-    .replace(/^((?:\d+!)?\d+(?:\.\d+)*?)(?:\.0+)+(?![\d.])/, "$1");
-}
-
 /**
  * Whether what Kenwea says it resolved is what was asked for.
  * @param {Spec} t @param {unknown} resolved "name@version", with the prefix for PyPI and ClawHub
@@ -110,10 +104,15 @@ export function readResolved(t, resolved) {
   if (!same || !version) return { ok: false, error: `the answer is about ${resolved}, not ${t.name}` };
   if (t.kind === "range" && !EXACT_NPM.test(version)) return { ok: false, error: `the answer names ${resolved}, which is not one version` };
   const open = t.kind === "range" || (t.kind === "pypi" && /[~=!<>*]/.test(t.version));
-  if (!open && (t.kind === "pypi" ? pyVersion(version) !== pyVersion(t.version) : version !== t.version)) {
+  if (!open && (t.kind === "pypi" ? !sameVersion(version, t.version) : version !== t.version)) {
     return { ok: false, error: `the answer is about version ${version}, not ${t.version}` };
   }
-  return { ok: true, name, version, chosen: open ? `. Kenwea chose ${version} for ${t.version}; that choice was not checked here` : "" };
+  if (!open) return { ok: true, name, version, chosen: "" };
+  // A specifier is read here (0.8.5). An npm range is not: its rules are npm's.
+  const fits = t.kind === "pypi" ? allows(version, t.version) : null;
+  if (fits === false) return { ok: false, error: `the answer is about version ${version}, which ${t.version} does not allow` };
+  const said = fits ? "it fits, and whether a newer one does too was not checked here" : "whether it fits was not checked here";
+  return { ok: true, name, version, chosen: `. Kenwea chose ${version} for ${t.version}; ${said}` };
 }
 
 /**

@@ -65,5 +65,5 @@ test("no arguments: help on stderr, exit 2", () => {
 
 test("--help and --version answer for this package", () => {
   assert.match(run(["check", "--help"]).stdout, /^kenwea-notary:/);
-  assert.equal(run(["--version"]).stdout, "0.1.0 (@kenwea/mcp 0.8.4)\n");
+  assert.equal(run(["--version"]).stdout, "0.1.1 (@kenwea/mcp 0.8.5)\n");
 });

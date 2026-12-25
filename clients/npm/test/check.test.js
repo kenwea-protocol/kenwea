@@ -371,6 +371,13 @@ test("network fails on any attempt, passes when nothing ran, and cannot pass on 
   assert.match(gateRefusals(["network"], { installSteps: ["postinstall"], observed: { ...quiet, truncated: true } }).join(), /cannot say/);
   assert.match(gateRefusals(["network"], { installSteps: ["postinstall"] }).join(), /cannot say/);
   // esbuild on 2026-10-08: stopped at our step limit having reached nothing yet.
+  // Checker 2026-12-22.3: this run was quiet, an earlier run of the same bytes was not. observed is this run's, so
+  // the code is what every released gate refuses on, with install steps, without any, and for a wheel.
+  const held = { checker: "2026-12-22.3", level: "network", reasonCode: "run_incomplete", observed: quiet, earlier: { level: "network", observed: { ...quiet, dns: ["scarf.sh"] } } };
+  assert.equal(gateRefusals(["network"], { ...held, installSteps: ["postinstall"] }).length, 1);
+  assert.equal(gateRefusals(["network"], { ...held, installSteps: [], dependencies: { installSteps: ["@scarf/scarf@1.4.0 postinstall"] } }).length, 1);
+  assert.equal(gateRefusals(["network"], { ...held, installSteps: [] }).length, 1);
+  assert.equal(gateRefusals(["network"], { ...held, artifactRef: "https://files.pythonhosted.org/packages/x/x-1.0.0-py3-none-any.whl", dependencies: { complete: true } }).length, 1);
   assert.match(gateRefusals(["network"], { reasonCode: "step_timed_out", installSteps: ["postinstall"], observed: { ...quiet, programs: ["node", "npm"] } }).join(), /did not finish/);
 });
 

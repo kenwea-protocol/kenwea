@@ -19,7 +19,7 @@ import { dirname, join } from "node:path";
 
 import { readDirects } from "./directs.js";
 
-import { EXIT, KEYS_URL, gateRefusals, matchTarball, normaliseGates, notaryUrl, rpc, sanitize, extractToolResult, verifyRecord } from "./check.js";
+import { EXIT, KEYS_URL, UNSIGNED, dataLine, extractToolResult, gateRefusals, loadState, matchTarball, normaliseGates, notaryUrl, rpc, verifyRecord } from "./check.js";
 
 /**
  * @typedef {import("./config.js").BridgeConfig} BridgeConfig
@@ -262,16 +262,16 @@ export async function runCheckTree(config, path, io = {}, opts = {}) {
   try {
     text = await readFile(file, "utf8");
   } catch (e) {
-    err.write(`[kenwea-mcp] could not read ${sanitize(file)}: ${sanitize(/** @type {any} */ (e).message)}\n`);
+    err.write(`[kenwea-mcp] could not read ${dataLine(file)}: ${dataLine(/** @type {any} */ (e).message)}\n`);
     return { code: EXIT.USAGE };
   }
   const parsed = readAnyLockfile(text);
   if (!parsed.ok) {
-    err.write(`[kenwea-mcp] ${sanitize(file)}: ${sanitize(parsed.error)}\n`);
+    err.write(`[kenwea-mcp] ${dataLine(file)}: ${dataLine(parsed.error)}\n`);
     return { code: EXIT.USAGE };
   }
   if (parsed.entries.some((e) => e.runs === undefined)) {
-    err.write(`[kenwea-mcp] ${sanitize(parsed.format)} does not say which packages run something at install; asking the npm registry\n`);
+    err.write(`[kenwea-mcp] ${dataLine(parsed.format)} does not say which packages run something at install; asking the npm registry\n`);
     await askRegistry(io.registryFetch ?? doFetch, parsed.entries);
   }
   const unknown = parsed.entries.filter((e) => e.runs === undefined);
@@ -294,7 +294,7 @@ export async function runCheckTree(config, path, io = {}, opts = {}) {
   for (;;) {
     tree = lock.runs.length ? await askTree(doFetch, config, lock.runs, directs) : { packages: [] };
     if (!tree.ok && lock.runs.length) {
-      err.write(`[kenwea-mcp] the notary did not answer: ${sanitize(tree.error)}\n`);
+      err.write(`[kenwea-mcp] the notary did not answer: ${dataLine(tree.error)}\n`);
       return { code: EXIT.NO_ANSWER };
     }
     const waiting = (tree.packages || []).filter((/** @type {any} */ p) => p.status === "queued").length;
@@ -345,16 +345,16 @@ export async function runCheckTree(config, path, io = {}, opts = {}) {
   }
 
   const unverified = rows.filter((r) => r.status === "unverified");
-  for (const r of unverified) err.write(`[kenwea-mcp] ${sanitize(r.name)}@${sanitize(r.version)}: the record did not verify: ${sanitize(r.error)}\n`);
+  for (const r of unverified) err.write(`[kenwea-mcp] ${dataLine(r.name)}@${dataLine(r.version)}: the record did not verify: ${dataLine(r.error)}\n`);
   if (unverified.length) return { code: EXIT.UNVERIFIED };
   if (!gates.length) return { code: EXIT.OK };
   if (lock.unknown) err.write(`[kenwea-mcp] gate: ${lock.unknown} package(s) could not be classified, so --fail-on ${gates.join(",")} cannot pass\n`);
   // A covered package is answered by the record of the direct dependency that
   // covers it, which is a row of its own and is gated as one.
   const pending = rows.filter((r) => r.status !== "answered" && r.status !== "covered");
-  for (const r of pending) err.write(`[kenwea-mcp] gate: ${sanitize(r.name)}@${sanitize(r.version)} has no record yet (${sanitize(r.status)}), so --fail-on ${gates.join(",")} cannot pass; try --wait 600\n`);
+  for (const r of pending) err.write(`[kenwea-mcp] gate: ${dataLine(r.name)}@${dataLine(r.version)} has no record yet (${dataLine(r.status)}), so --fail-on ${gates.join(",")} cannot pass; try --wait 600\n`);
   const refused = rows.filter((r) => r.refusals && r.refusals.length);
-  for (const r of refused) for (const why of r.refusals || []) err.write(`[kenwea-mcp] gate: ${sanitize(r.name)}@${sanitize(r.version)}: ${why}\n`);
+  for (const r of refused) for (const why of r.refusals || []) err.write(`[kenwea-mcp] gate: ${dataLine(r.name)}@${dataLine(r.version)}: ${why}\n`);
   if (refused.length) return { code: EXIT.GATE };
   if (pending.length || lock.unknown) return { code: EXIT.NO_ANSWER };
   return { code: EXIT.OK };
@@ -395,7 +395,7 @@ function render(file, lock, rows) {
   const answered = rows.filter((r) => r.facts);
   const queued = rows.filter((r) => r.status === "queued" || r.status === "not_queued");
   const covered = rows.filter((r) => r.status === "covered");
-  const lines = [`Kenwea notary: ${sanitize(file)}`, ""];
+  const lines = [`Kenwea notary: ${dataLine(file)}`, ""];
   const said = lock.format === "package-lock.json" ? "your lockfile says so" : "your lockfile or, where it does not say, the npm registry, asked from here";
   lines.push(`  ${lock.all} packages; ${lock.all - lock.runs.length - (lock.unknown || 0)} run nothing of their own at install (${said}; their names did not go to Kenwea, except your direct dependencies').`);
   if (lock.unknown) lines.push(`  ${lock.unknown} could not be asked of the registry in time and are not checked.`);
@@ -406,14 +406,17 @@ function render(file, lock, rows) {
   const order = { sends_credentials: 0, reads_credentials: 1, network: 2, unfinished: 3, quiet: 4, nothing_runs: 5 };
   answered.sort((a, b) => ((/** @type {any} */ (order))[a.facts.level] ?? 3) - ((/** @type {any} */ (order))[b.facts.level] ?? 3));
   for (const r of answered) {
-    const level = String(r.facts.level || r.facts.verdict || "").toUpperCase();
-    lines.push(`  ${level.padEnd(18)} ${sanitize(r.name)}@${sanitize(r.version)}`);
-    if (r.item && r.item.summary && r.facts.level !== "quiet") lines.push(`  ${" ".repeat(18)} ${sanitize(r.item.summary)}`);
+    const level = dataLine(r.facts.level || r.facts.verdict || "").toUpperCase();
+    // The gates on network and credentials read only what a load did, so one
+    // that did not run or finish is said here (0.8.5).
+    const state = loadState(r.facts);
+    lines.push(`  ${level.padEnd(18)} ${dataLine(r.name)}@${dataLine(r.version)}${state === "ran" || !state ? "" : ` (on load: ${state})`}`);
+    if (r.item && r.item.summary && r.facts.level !== "quiet") lines.push(`  ${" ".repeat(18)} ${UNSIGNED} ${dataLine(r.item.summary, 300)}`);
   }
-  for (const r of covered) lines.push(`  ${"UNDER".padEnd(18)} ${sanitize(r.name)}@${sanitize(r.version)}, run inside ${sanitize(r.item && r.item.coveredBy)}`);
-  for (const r of queued) lines.push(`  ${"QUEUED".padEnd(18)} ${sanitize(r.name)}@${sanitize(r.version)}`);
-  for (const r of rows.filter((x) => x.status === "unverified")) lines.push(`  ${"NOT VERIFIED".padEnd(18)} ${sanitize(r.name)}@${sanitize(r.version)}`);
-  for (const r of rows.filter((x) => x.status === "unreachable")) lines.push(`  ${"NOT READ".padEnd(18)} ${sanitize(r.name)}@${sanitize(r.version)}: ${sanitize(r.error)}`);
+  for (const r of covered) lines.push(`  ${"UNDER".padEnd(18)} ${dataLine(r.name)}@${dataLine(r.version)}, run inside ${dataLine(r.item && r.item.coveredBy)}`);
+  for (const r of queued) lines.push(`  ${"QUEUED".padEnd(18)} ${dataLine(r.name)}@${dataLine(r.version)}`);
+  for (const r of rows.filter((x) => x.status === "unverified")) lines.push(`  ${"NOT VERIFIED".padEnd(18)} ${dataLine(r.name)}@${dataLine(r.version)}`);
+  for (const r of rows.filter((x) => x.status === "unreachable")) lines.push(`  ${"NOT READ".padEnd(18)} ${dataLine(r.name)}@${dataLine(r.version)}: ${dataLine(r.error)}`);
   if (queued.length) lines.push("", "  Queued packages are checked in the background, about two a minute. Run again later, or add --wait 600.");
   lines.push("", "  Each record is signed and was verified here against the published keys:", `  ${KEYS_URL}`, "");
   return lines.join("\n");

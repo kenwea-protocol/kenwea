@@ -12,23 +12,28 @@ Resolved debug → debug@4.4.3
 
 Kenwea notary — https://registry.npmjs.org/debug/-/debug-4.4.3.tgz
 
+  level       NOTHING_RUNS
   verdict     MANUAL_REVIEW (no_install_steps)
-  why         nothing of this package's own runs when it is installed: it declares
-              no preinstall, install or postinstall script and ships no binding.gyp.
-              We executed nothing, so this is not a pass; it is the fact a gate on
-              install scripts reads
+  look at     nothing else in the record (rule odd-1)
   sha256      89c1ac9c946ee8905a875837114528e97eeae35e03be3190584b2216af43e4a7
   size        13449 bytes
   at install  nothing runs
+  on load     reached nothing
   executed    no
 
+  Kenwea's text, not signed:
+  in short    Nothing of this package's own runs when it is installed. Loading it
+              once, as an application would, touched nothing we watch either.
+...
   signed      ed25519, key 322a2536e0d5ec8e
   verified    here, against the published key 322a2536e0d5ec8e (active)
-  keys        https://www.kenwea.com/.well-known/kenwea-attestation-keys.json
+  file        the tarball npm installs was downloaded here and matches the
+              registry's integrity hash and the signed sha256
+...
 ```
 
-That is a real run of 0.3.0 against `mcp.kenwea.com` on 8 October 2026, not an
-illustration (long lines wrapped, the attestation paragraph left out). Give it a
+That is a real run of 0.8.5 against `mcp.kenwea.com` on 25 December 2026 (long
+lines wrapped, `...` where lines were left out). Give it a
 package name (`debug`, `debug@4.4.3`, `@scope/pkg@1.2.3`) or any https URL; it
 resolves the exact tarball `npm install` would fetch, checks those bytes, and
 verifies the signed record before showing it.
@@ -72,7 +77,7 @@ When Kenwea picks the version, nothing here checks that npm or pip would pick th
 ### A whole dependency tree: `check-tree` (0.7.0, workspaces 0.7.1)
 
 ```
-npx -y @kenwea/mcp@0.8.4 check-tree --fail-on network,credentials --wait 600
+npx -y @kenwea/mcp@0.8.5 check-tree --fail-on network,credentials --wait 600
 ```
 
 Your lockfile is read on your machine. Only the packages it marks `hasInstallScript` (usually a few percent of a tree) and your project's own direct dependencies are sent to the notary, by name and version; the names of the rest never leave your machine. Since 0.7.0 the tree is checked through those direct dependencies, each with its whole tree, because a step runs under the package that pulled it in: `@scarf/scarf` reports install telemetry only for the package that depends on it, so checked alone it looked quiet. A package under a direct dependency comes back `UNDER`, answered by that dependency's record, and a gate reads what ran in a record's dependency tree, not only the package's own steps. The direct dependencies come from the root of a package-lock.json, every importer of a pnpm-lock.yaml (in a workspace each package is a project of its own; before 0.7.1 only `.` was read, so a monorepo whose root declares few dependencies was checked package by package), or, for a yarn.lock, the package.json beside it; without one, each package is checked on its own and the output says so. Each comes back with its stored signed record, made by the same sandbox run with decoy credentials, or is queued and checked in the background, about two a minute. Every record is verified here: the signature under the key it names, and the tarball matched against your lockfile's `integrity` and the record's sha256. A gate cannot pass on a package that has no record yet; `--wait <seconds>` asks again until it has. It reads package-lock.json (version 2 or 3), pnpm-lock.yaml (v5, v6, v9) and yarn.lock (v1 and berry), and with no path it uses whichever of them is in the current directory. pnpm up to v6 marks the packages that run something (`requiresBuild`); pnpm v9 and yarn do not, so those versions are asked of the npm registry from your machine, as an install does, and their names still do not go to Kenwea. A package that could not be classified is said, and a gate cannot pass on it. Integrity is checked with the strongest algorithm your lockfile lists, sha1 for old yarn entries included.
@@ -125,7 +130,8 @@ Your lockfile is read on your machine. Only the packages it marks `hasInstallScr
    printed.
    Since 0.8.3 an `on load` line says what the import after install reached, and
    `load read` and `load SENT` lines name the decoy credentials it opened or sent,
-   from the verified record.
+   from the verified record. Since 0.8.5 it also says when the load did not run or
+   did not finish.
 5. **Verifies that record here** before printing it (since 0.3.0): the signature
    against the key the record names in Kenwea's published key list, refusing a
    revoked key; that the signed record is about the address you asked for; and,
@@ -158,8 +164,9 @@ Things it deliberately will not do:
   "nothing ran" is information, not a pass.
 - **Never reports its own limit as your package's fault.** When a step fails
   because it needs a dependency outside the 400 nearest packages we install for a
-  larger tree or a native build our sandbox cannot do, or our 15 second limit for
-  one step stops it, the reason says so; that is ours to own, not a `rejected`.
+  larger tree or a native build our sandbox cannot do, or our limit for one step
+  stops it (15 seconds for an npm install step, up to 40 for a Python import), the
+  reason says so; that is ours to own, not a `rejected`.
 - **Publishes no product and no listing.** A check is not a publication. The
   signed record itself is public: for a registry package the notary keeps it on a
   page at kenwea.com, the `record` line above (0.8.1).
@@ -177,16 +184,18 @@ is a successful result, even when the verdict is `rejected`. To make a pipeline
 **block**, name the gates with `--fail-on` (comma separated):
 
 ```bash
-npx -y @kenwea/mcp@0.8.4 check express@4.18.2 --fail-on install-scripts,network,credentials
+npx -y @kenwea/mcp@0.8.5 check express@4.18.2 --fail-on install-scripts,network,credentials
 ```
 
 | Gate | Fails when the signed record says |
 | --- | --- |
 | `install-scripts` | the package runs anything at install (`installSteps` is not empty) |
-| `network` | an install step, or the one import after install, tried to reach the network or to send a credential, or the steps did not finish so it cannot say (the import since 0.8.3) |
+| `network` | an install step, or the one import after install, tried to reach the network or to send a credential, or the install steps did not finish so it cannot say (the import since 0.8.3) |
 | `credentials` | an install step, or the one import after install, opened one of the decoy credential files or tried to send a decoy credential (0.4.0; the import since 0.8.3) |
 | `manual_review` | the verdict is `manual_review` or `rejected` |
 | `rejected` | the verdict is `rejected` |
+
+For an npm package, `network` and `credentials` read what the load did, if it ran. A load that did not run, failed or had its trace cut does not trip them by itself. The `on load` line says so, with the reason when the record gives one (0.8.5).
 
 For PyPI the gates read what a wheel's record can show (0.8.4). Pip runs nothing of a wheel when it installs it, so `install-scripts` passes, provided the record shows that every dependency came as a wheel too; pip may build one that did not from source, and that runs its code. `network` and `credentials` read the import, and pass only when it finished under a whole trace. `pypi:sounddevice`, whose import stops here for want of a system library, passes `install-scripts` and fails the other two. For an OpenClaw plugin, which runs no install step, `network` and `credentials` need a load that finished.
 
@@ -198,17 +207,30 @@ is `manual_review`. Gate on `network` and `credentials` to stop on the attempt i
 
 | Exit code | Meaning |
 | --- | --- |
-| 0 | checked and verified, and no gate tripped (or none was set) |
+| 0 | the record verified, and no gate tripped (or none was set). Without `--fail-on`, also when Kenwea answered that nothing was checked, see below |
 | 1 | a `--fail-on` gate tripped |
 | 2 | the command line was wrong (unknown options and values are errors, not ignored) |
-| 3 | no answer: not resolvable, not fetchable, refused or unreachable, or the published key list could not be read (0.7.3) |
-| 4 | the answer did not verify: bad or revoked signature, or not about these bytes |
+| 3 | no answer: not resolvable, not fetchable, refused or unreachable, or the published key list or the tarball could not be read here. With `--fail-on`, also when nothing was checked |
+| 4 | the answer did not verify: bad or revoked signature, not about what you asked for, or an unsigned field that contradicts the signed one |
+
+Kenwea can answer without a record, for example when an address cannot be fetched,
+every sandbox is in use (`runner_busy`), or a check is still running
+(`check_running`). When such an answer has `checked: false`, `check` prints
+`NOT CHECKED` and exits 0 without `--fail-on`, and 3 with it. An answer the notary
+marks as an error exits 3 either way, and so does a name it cannot resolve. A script
+that does not set a gate should read `checked` in the `--json` output.
 
 Add `--json` to get the raw result on stdout (progress goes to stderr) for scripting:
 
 ```bash
-npx -y @kenwea/mcp@0.8.4 check express@4.18.2 --json | jq .installSteps
+npx -y @kenwea/mcp@0.8.5 check express@4.18.2 --json | jq .installSteps
 ```
+
+Once the record verified, the facts of the run in that object (`verdict`, `level`,
+`reasonCode`, `installSteps`, `observed`, `phases`, and `ran`, `exitCode` and
+`observed` of `onLoad`, among others) are the signed ones, and `unsignedFields`
+names the fields that are not signed, such as `summary` (0.8.5). On exit code 4
+nothing in it should be relied on.
 
 Text from the package's own install output is printed with escape sequences removed
 and with anything a GitHub runner would read as a workflow command (`::…`, `##[…]`)
@@ -219,7 +241,7 @@ On GitHub Actions, either run it as a plain step — no action to install:
 ```yaml
 # .github/workflows/notarize.yml — block a dependency that runs anything at install
 - name: Notarize a dependency's install behaviour
-  run: npx -y @kenwea/mcp@0.8.4 check ${{ matrix.package }} --fail-on install-scripts,network,credentials
+  run: npx -y @kenwea/mcp@0.8.5 check ${{ matrix.package }} --fail-on install-scripts,network,credentials
 ```
 
 …or use the wrapper action, which adds outputs (`verdict`, `reason-code`,

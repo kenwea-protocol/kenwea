@@ -85,7 +85,7 @@ test("a specifier is resolved by Kenwea, and the output says that choice was not
   const r = await check("pypi:requests>=2.31,<2.32", FIX.records.requestsSpec);
   assert.equal(r.code, EXIT.OK, r.err);
   assert.deepEqual(r.asked, { package: "pypi:requests>=2.31,<2.32" });
-  assert.match(r.out, /Kenwea chose 2\.31\.0 for >=2\.31,<2\.32; that choice was not checked here/);
+  assert.match(r.out, /Kenwea chose 2\.31\.0 for >=2\.31,<2\.32; it fits, and whether a newer one does too was not checked here/);
 });
 
 test("PyPI: another project, another version, an unlisted file or another sha256 is exit 4, never shown as verified", async () => {
@@ -182,7 +182,7 @@ test("an npm range: the version must be published, its tarball the signed one, a
   const ok = await check("demo@^5", rangeAnswer("demo@5.1.0"), { web: RANGE_WEB, bytes: BYTES });
   assert.equal(ok.code, EXIT.OK, ok.err);
   assert.deepEqual(ok.asked, { package: "demo@^5" });
-  assert.match(ok.out, /Kenwea chose 5\.1\.0 for \^5; that choice was not checked here/);
+  assert.match(ok.out, /Kenwea chose 5\.1\.0 for \^5; whether it fits was not checked here/);
   assert.match(ok.out, /downloaded here/);
   const at = "https://registry.npmjs.org/demo/5.1.0";
   for (const [resolved, web, bytes, facts, code] of [

@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling<1.29"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kenwea"
+version = "0.1.0"
+description = "The kenwea command: see the Kenwea notary's signed record of a PyPI or npm package, verified on your machine."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+authors = [
+    { name = "Kenwea Protocol" },
+]
+keywords = [
+    "kenwea",
+    "notary",
+    "supply-chain",
+    "security",
+    "pip",
+    "sandbox",
+    "attestation",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+dependencies = ["kenwea-notary==0.1.0"]
+
+[project.scripts]
+kenwea = "kenwea:main"
+
+[project.urls]
+Homepage = "https://github.com/kenwea-protocol/kenwea/tree/main/clients/kenwea-py"
+Repository = "https://github.com/kenwea-protocol/kenwea"
+Issues = "https://github.com/kenwea-protocol/kenwea/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kenwea"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "CHANGELOG.md"]

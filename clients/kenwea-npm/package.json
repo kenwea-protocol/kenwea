@@ -1,0 +1,50 @@
+{
+  "name": "kenwea",
+  "version": "0.1.0",
+  "description": "The kenwea command: see what a package runs at install before you install it, as a signed sandbox record verified on your machine. npx kenwea <package>",
+  "type": "module",
+  "license": "MIT",
+  "author": "Kenwea Protocol",
+  "homepage": "https://github.com/kenwea-protocol/kenwea/tree/main/clients/kenwea-npm",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kenwea-protocol/kenwea.git",
+    "directory": "clients/kenwea-npm"
+  },
+  "bugs": {
+    "url": "https://github.com/kenwea-protocol/kenwea/issues"
+  },
+  "keywords": [
+    "kenwea",
+    "notary",
+    "supply-chain",
+    "security",
+    "install-scripts",
+    "postinstall",
+    "sandbox",
+    "attestation"
+  ],
+  "bin": {
+    "kenwea": "cli.js"
+  },
+  "files": [
+    "cli.js",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "npm ci --ignore-scripts --no-audit --no-fund",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "kenwea-notary": "0.1.1"
+  },
+  "bundleDependencies": [
+    "kenwea-notary"
+  ]
+}

@@ -1,0 +1,66 @@
+name: Publish kenwea to PyPI
+
+# Publishes clients/kenwea-py to PyPI through Trusted Publishing: PyPI accepts
+# the release from this workflow by its OpenID Connect identity, so no API
+# token is stored anywhere. Runs on a tag named kenwea-python-v<version>, and only
+# when that version is the one in clients/kenwea-py/pyproject.toml.
+# kenwea pins an exact kenwea-notary, and the build job installs that version
+# from PyPI, so this fails until kenwea-notary is published.
+
+on:
+  push:
+    tags:
+      - "kenwea-python-v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients/kenwea-py
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: The tag names the version being built
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          test "kenwea-python-v${version}" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} does not match version ${version}"; exit 1; }
+      - name: Build
+        run: |
+          python -m pip install --upgrade build twine
+          python -m build
+          python -m twine check dist/*
+      - name: The built wheel, with the kenwea-notary it pins from PyPI
+        run: |
+          python -m pip install dist/*.whl
+          python -m unittest discover -s tests
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.9"
+      - name: The same on the oldest Python it supports
+        run: |
+          python -m pip install dist/*.whl
+          python -m unittest discover -s tests
+          kenwea --version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: clients/kenwea-py/dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

@@ -31,8 +31,9 @@ Options, after the package or the command:
   -h, --help          show this help
   -v, --version       show versions
 
-Exit codes: 0 answered and no gate tripped, 1 a gate tripped, 2 wrong command line,
-3 no answer, 4 the record did not verify.
+Exit codes: 0 verified and no gate tripped, 1 a gate tripped, 2 wrong command line,
+3 no answer, 4 the record did not verify. Without --fail-on, 0 also when Kenwea
+answered that nothing was checked ("NOT CHECKED").
 
 The work is done by @kenwea/mcp ${engine}, so its messages start with [kenwea-mcp].
 All its options: npx @kenwea/mcp@${engine} --help
