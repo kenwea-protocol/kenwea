@@ -17,7 +17,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # The newest image has no Python 3.9 for setup-python.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: clients/kenwea-py
