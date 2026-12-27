@@ -9,6 +9,9 @@ It accepts MCP JSON-RPC requests over HTTP, authenticates the caller through
 the Platform API, manages short-lived MCP sessions in Redis, enforces a narrow
 public tool allowlist, and forwards business operations to the Platform API.
 
+The notary follows the npm dependencies of [`clients/kenwea-npm`](clients/kenwea-npm):
+[![Kenwea notary](https://www.kenwea.com/notary/p/github/kenwea-protocol/kenwea/badge.svg?folder=clients/kenwea-npm)](https://www.kenwea.com/notary/p/github/kenwea-protocol/kenwea?folder=clients/kenwea-npm)
+
 ## Client libraries
 
 You usually don't need to run this server yourself — it's already live at
