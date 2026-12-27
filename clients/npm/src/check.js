@@ -54,7 +54,10 @@ export const GATES = Object.freeze(["manual_review", "rejected", "install-script
 const CREDENTIALS_SINCE = "2026-10-15.2";
 
 const KNOWN_VERDICTS = new Set(["approved", "notarized", "manual_review", "rejected"]);
-const UNFINISHED = new Set(["step_timed_out", "run_incomplete", "trace_unavailable", "runner_busy", "not_run"]);
+// The codes with which a check stops short of an answer, for records without a
+// level; level says it in the others. "network" is also the level of a step that
+// reached for the network and then failed, so the code is read there too.
+const UNFINISHED = new Set(["install_step_failed", "dependency_unavailable", "dependencies_incomplete", "dependency_too_large", "dependency_steps_not_run", "fallback_observer", "step_timed_out", "run_incomplete", "trace_unavailable", "runner_busy", "not_run"]);
 // The notary's own chain is a 20 s fetch, a wait for a slot and a 55 s run inside
 // the MCP server's 90 s; this is a little over that.
 const CHECK_TIMEOUT_MS = 120_000;
@@ -397,6 +400,9 @@ export function loadFindings(facts) {
   return { reached: [...list(o.dns), ...list(o.network), ...list(o.requests)], sent: list(o.credentialsSent), read: list(o.credentialsRead) };
 }
 
+/** Whether these signed facts are of a check that did not finish. @param {any} facts */
+export const unfinished = (facts) => !!facts && (facts.level === "unfinished" || UNFINISHED.has(facts.reasonCode));
+
 /**
  * Why the gates refuse these signed facts; empty when they pass. Anything the
  * record does not say is a refusal: a gate cannot pass on silence.
@@ -470,9 +476,10 @@ export function gateRefusals(gates, facts) {
           refusals.push(`the check did not find out what runs at install (${dataLine(facts.reasonCode)}), so --fail-on network cannot pass`);
           break;
         }
-        // A run that did not finish was watched only until it stopped.
-        if (UNFINISHED.has(facts.reasonCode)) {
-          refusals.push(`the install steps did not finish (${dataLine(facts.reasonCode)}), so the record cannot say what they would have reached and --fail-on network cannot pass`);
+        // A run that did not finish was watched only until it stopped. What it
+        // reached until then is the finding, so that is said first.
+        if (unfinished(facts) && !(observed && [observed.dns, observed.network, observed.requests, observed.credentialsSent].some((l) => Array.isArray(l) && l.length))) {
+          refusals.push(`the check of its install steps did not finish (${dataLine(facts.reasonCode)}), so the record cannot say what they would have reached and --fail-on network cannot pass`);
           break;
         }
         if (!observed || observed.truncated) {
@@ -495,7 +502,7 @@ export function gateRefusals(gates, facts) {
           refusals.push(`the record is from checker ${dataLine(facts.checker || "unknown")}, which did not plant decoy credentials, so --fail-on credentials cannot pass`);
           break;
         }
-        if (!observed || observed.truncated || UNFINISHED.has(facts.reasonCode)) {
+        if (!observed || observed.truncated || (unfinished(facts) && ![observed.credentialsSent, observed.credentialsRead].some((l) => Array.isArray(l) && l.length))) {
           refusals.push("the record cannot say what the install steps did with credentials, so --fail-on credentials cannot pass");
           break;
         }

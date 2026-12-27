@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kenwea"
-version = "0.1.0"
+version = "0.1.1"
 description = "The kenwea command: see the Kenwea notary's signed record of a PyPI or npm package, verified on your machine."
 readme = "README.md"
 license = "MIT"
@@ -29,7 +29,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Security",
 ]
-dependencies = ["kenwea-notary==0.1.0"]
+dependencies = ["kenwea-notary==0.1.1"]
 
 [project.scripts]
 kenwea = "kenwea:main"

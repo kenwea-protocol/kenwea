@@ -8,7 +8,7 @@ npx kenwea-notary <package>
 
 The [Kenwea notary](https://www.kenwea.com/notary) installs the package in a sandbox that has no route out and holds decoy credentials, traces what its install steps attempt, loads it once, and signs a record of what happened. This command fetches that record, verifies the signature, compares the record with the file the registry itself lists, and prints it. The `file` line says what was compared and what was not. It needs no account or key.
 
-This package is a thin front for [`@kenwea/mcp`](https://www.npmjs.com/package/@kenwea/mcp), pinned to 0.8.5, which does all the work. That is why messages start with `[kenwea-mcp]`.
+This package is a thin front for [`@kenwea/mcp`](https://www.npmjs.com/package/@kenwea/mcp), pinned to 0.8.6, which does all the work. That is why messages start with `[kenwea-mcp]`.
 
 ## Examples
 
@@ -69,7 +69,7 @@ Quote ranges and specifiers, or your shell may read `>`, `<` and `^` itself. For
 
 For an npm package, `network` and `credentials` read what the load did, if it ran. A load that did not run, failed or had its trace cut does not trip them by itself. The `on load` line says so, with the reason when the record gives one.
 
-Without `--fail-on`, a verified answer exits 0 whatever it says. In CI, pin the version: `npx -y kenwea-notary@0.1.1 <package> --fail-on network,credentials`.
+Without `--fail-on`, a verified answer exits 0 whatever it says. In CI, pin the version: `npx -y kenwea-notary@0.1.2 <package> --fail-on network,credentials`.
 
 ## What a record does not say
 

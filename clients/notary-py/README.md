@@ -88,7 +88,7 @@ A wheel's import has to finish under a whole trace, or `network` and `credential
 | 3 | no answer: the name is not known, nothing was checked, or a server could not be reached |
 | 4 | a record came back and did not verify, or is about something else |
 
-Without `--fail-on`, a verified record exits 0 whatever it says. In CI, pin the version: `uvx kenwea-notary@0.1.0 <package> --fail-on network,credentials`.
+Without `--fail-on`, a verified record exits 0 whatever it says. In CI, pin the version: `uvx kenwea-notary@0.1.1 <package> --fail-on network,credentials`.
 
 `--json` prints one object on stdout for exit codes 0, 1, 3 and 4. Read `verified` first. `facts` holds the signed record, and is `null` unless it verified. The npm command prints a different object.
 

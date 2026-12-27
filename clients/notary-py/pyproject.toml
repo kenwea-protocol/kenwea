@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kenwea-notary"
-version = "0.1.0"
+version = "0.1.1"
 description = "See what a PyPI or npm package did when it was installed and imported in a sandbox: a signed record, verified on your machine."
 readme = "README.md"
 license = "MIT"

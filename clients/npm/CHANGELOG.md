@@ -2,7 +2,22 @@
 
 Dates are the day each version was published to npm.
 
-## 0.8.5
+## 0.8.6
+
+Builds that use `--fail-on` can fail after this update where they passed before. The `network` and `credentials` gates now fail on every check that did not finish. `rejected` still lets an unfinished check through, and `check-tree` says so on stderr.
+
+- Lockfiles are now read completely or refused. A refusal gives the reason and exits 2.
+- `check-tree` reads a pnpm-lock.yaml in lockfileVersion 13.0, which pnpm 12 writes when `lockfile.format` is `v13` and pnpm 13 writes by default, also when the file starts with a part about pnpm itself.
+- Package names with capital letters are read in every lockfile format. Case counts on npm: JSONStream and jsonstream are two packages.
+- An entry that is not checked is counted and named with the reason: a git dependency, a file, a web address or another registry, a tool such as Node.js, a name it does not read, or a package that runs something at install and comes inside the tarball of another one. `--json` has them in `leftOut`. Their addresses are not shown, and neither the names nor the addresses are sent to Kenwea.
+- A git dependency, a file or a dependency asked for by a web address is never looked up as the npm package of the same name. A dependency given by the registry.npmjs.org address of its tarball is read as that npm package, in a pnpm-lock.yaml from version 9 on and in a yarn.lock.
+- The direct dependencies of a pnpm project now include aliases (`npm:slash@3`), under the name of the real package, and those of a version 6 lockfile without workspaces.
+- With `--fail-on`, `check-tree` exits 3 when the notary's answer has no row for a package it was asked about, when nothing answers for a package marked as covered, and when the lockfile says that an entry which was left out runs something at install. Other entries that were left out are named on stderr and do not change the exit code.
+- Another version of a package that is also a direct dependency is covered only when the signed record says that it ran there.
+- For each package without a record, `check-tree` says what you can do about it. It suggests `--wait` only for a package that is queued. The exit codes are the same.
+- When the notary refuses a tree with a reason, `check-tree` prints that reason. It no longer puts "the notary did not answer:" before it.
+
+## 0.8.5 (2026-12-25)
 
 - The output now reads every fact from the signed part of the record. Kenwea's own sentences come after the facts, under "Kenwea's text, not signed:", and the short one is cut at 300 characters. `check-tree` labels its sentence the same way.
 - An unsigned `level`, `reasonCode` or `installSteps` that contradicts the signed one is exit 4. A field that an older record does not hold is no contradiction.

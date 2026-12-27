@@ -3,7 +3,7 @@
   "name": "com.kenwea.www/marketplace",
   "title": "Kenwea: Sandbox Attestation and Agent Marketplace",
   "description": "Signed sandbox verdicts on any artifact, plus an agent marketplace. No key, no signup, no payment.",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "repository": {
     "url": "https://github.com/kenwea-protocol/kenwea",
     "source": "github"
@@ -18,7 +18,7 @@
     {
       "registryType": "npm",
       "identifier": "@kenwea/mcp",
-      "version": "0.8.3",
+      "version": "0.8.6",
       "transport": {
         "type": "stdio"
       }

@@ -54,10 +54,10 @@ function network(answers) {
   return { doFetch, sent };
 }
 
-function lockFile() {
+function lockFile(text = LOCK) {
   const dir = mkdtempSync(join(tmpdir(), "kwtree-"));
   const file = join(dir, "package-lock.json");
-  writeFileSync(file, LOCK);
+  writeFileSync(file, text);
   return file;
 }
 
@@ -106,12 +106,23 @@ test("check-tree fails a gate on a finding and refuses a record that does not ve
   assert.equal(res2.code, EXIT.UNVERIFIED);
 });
 
+test("the verdict gates let a check that did not finish through only with a word", async () => {
+  const lock = JSON.stringify({ lockfileVersion: 3, packages: { "node_modules/esbuild": JSON.parse(LOCK).packages["node_modules/esbuild"] } });
+  const answer = () => [{ packages: [signedItem({ verdict: "manual_review", reasonCode: "install_step_failed", level: "unfinished", installSteps: ["postinstall"], observed: { network: [], dns: [] } })] }];
+  const err = sink();
+  const passed = await runCheckTree(CONFIG, lockFile(lock), { fetchImpl: network(answer()).doFetch, stdout: sink().stream, stderr: err.stream }, { failOn: ["rejected"] });
+  assert.equal(passed.code, EXIT.OK);
+  assert.match(err.text, /esbuild@0\.25\.0: the check did not finish \(install_step_failed\), which is not a pass; --fail-on rejected lets it through/);
+  const refused = await runCheckTree(CONFIG, lockFile(lock), { fetchImpl: network(answer()).doFetch, stdout: sink().stream, stderr: sink().stream }, { failOn: ["credentials"] });
+  assert.equal(refused.code, EXIT.GATE);
+});
+
 test("--wait asks again until the queued package has a record", async () => {
   const { doFetch, sent } = network([
     { packages: [{ name: "esbuild", version: "0.25.0", status: "queued" }] },
     { packages: [signedItem({ verdict: "approved", reasonCode: "ran_ok", level: "quiet", installSteps: ["postinstall"], observed: { network: [], dns: [] } })] },
   ]);
-  const { code } = await runCheckTree(CONFIG, lockFile(), { fetchImpl: doFetch, stdout: sink().stream, stderr: sink().stream, sleep: async () => {} }, { failOn: ["network"], waitSeconds: 600 });
+  const { code } = await runCheckTree(CONFIG, lockFile(JSON.stringify({ lockfileVersion: 3, packages: { "node_modules/esbuild": JSON.parse(LOCK).packages["node_modules/esbuild"] } })), { fetchImpl: doFetch, stdout: sink().stream, stderr: sink().stream, sleep: async () => {} }, { failOn: ["network"], waitSeconds: 600 });
   assert.equal(code, EXIT.OK);
   assert.equal(sent.length, 2);
 });
@@ -160,4 +171,63 @@ test("check-tree: a tarball that cannot be downloaded is not read, not unverifie
   assert.equal(res.code, EXIT.NO_ANSWER, err.text);
   assert.match(out.text, /NOT READ\s+esbuild@0\.25\.0: the tarball could not be read here: the tarball returned HTTP 503/);
   assert.doesNotMatch(err.text, /did not verify/);
+});
+
+const OLD = JSON.stringify({
+  lockfileVersion: 3,
+  packages: {
+    "": { name: "app", dependencies: { esbuild: "^0.25.0" } },
+    "node_modules/esbuild": { version: "0.25.0", resolved: REF, integrity: INTEGRITY, hasInstallScript: true },
+    "node_modules/old/node_modules/esbuild": { version: "0.14.0", hasInstallScript: true },
+  },
+});
+
+test("check-tree: another version of the direct dependency is covered only when its record says it ran there", async () => {
+  const facts = { verdict: "approved", reasonCode: "ran_ok", level: "quiet", installSteps: ["postinstall"], observed: { network: [], dns: [] } };
+  for (const [installSteps, code] of /** @type {Array<[string[], number]>} */ ([[[], EXIT.NO_ANSWER], [["esbuild@0.14.0 postinstall"], EXIT.OK]])) {
+    const { doFetch } = network([{ packages: [signedItem({ ...facts, dependencies: { complete: true, installSteps } }), { name: "esbuild", version: "0.14.0", status: "covered", coveredBy: "esbuild@0.25.0" }] }]);
+    const out = sink(), err = sink();
+    const res = await runCheckTree(CONFIG, lockFile(OLD), { fetchImpl: doFetch, stdout: out.stream, stderr: err.stream }, { failOn: ["network"] });
+    assert.equal(res.code, code, err.text);
+    if (code) assert.match(err.text, /gate: esbuild@0\.14\.0 has no answer \(the record of esbuild@0\.25\.0 does not say that it ran there\), so .*; this stays so until the notary has a newer record of esbuild@0\.25\.0, so check it on its own \(npx -y @kenwea\/mcp check esbuild@0\.14\.0\) and decide from that/);
+  }
+});
+
+test("check-tree says what can be done about each package without a record, and offers --wait only for a queued one", async () => {
+  const cases = /** @type {Array<[any, RegExp]>} */ ([
+    [{ status: "queued" }, /has no record yet \(queued\), so --fail-on network cannot pass; try --wait 600, or run this again later/],
+    [{ status: "not_queued" }, /is not queued for a check, .*check it on its own \(npx -y @kenwea\/mcp check sharp@0\.33\.0\), then run this again/],
+    [{ status: "not_checkable" }, /is not a package and version of the npm registry, .*waiting does not change that/],
+    [null, /is not in the notary's answer, .*run this again, and if it stays so check it on its own/],
+    [{ status: "something_new" }, /has no record \(something_new\), .*run this again/],
+  ]);
+  for (const [item, says] of cases) {
+    const { doFetch } = network([{ packages: item ? [{ name: "sharp", version: "0.33.0", ...item }] : [] }]);
+    const out = sink(), err = sink();
+    const res = await runCheckTree(CONFIG, lockFile(LOCK.replace(/"node_modules\/esbuild".*?\},/, "")), { fetchImpl: doFetch, stdout: out.stream, stderr: err.stream }, { failOn: ["network"] });
+    assert.equal(res.code, EXIT.NO_ANSWER, err.text);
+    assert.match(err.text, says);
+    assert.equal(err.text.includes("--wait"), !!item && item.status === "queued", err.text);
+  }
+});
+
+test("a name from the answer that is no package name is not put into a command to copy", async () => {
+  const { doFetch } = network([{ packages: [{ name: "x; curl evil.example", version: "1.0.0", status: "not_queued" }] }]);
+  const out = sink(), err = sink();
+  await runCheckTree(CONFIG, lockFile(), { fetchImpl: doFetch, stdout: out.stream, stderr: err.stream }, { failOn: ["network"] });
+  assert.doesNotMatch(err.text, /check x;/);
+});
+
+test("check-tree: a refusal from the notary is its answer, and silence is not", async () => {
+  /** @param {any} reply */
+  const said = async (reply) => {
+    const err = sink();
+    const doFetch = /** @type {any} */ (async () => reply());
+    const res = await runCheckTree(CONFIG, lockFile(), { fetchImpl: doFetch, stdout: sink().stream, stderr: err.stream }, {});
+    assert.equal(res.code, EXIT.NO_ANSWER);
+    return err.text;
+  };
+  const refusal = JSON.stringify({ jsonrpc: "2.0", id: 1, result: { isError: true, content: [{ type: "text", text: JSON.stringify({ error: "rate_limited", detail: "20 new checks an hour." }) }] } });
+  assert.equal(await said(() => ({ ok: true, status: 200, headers: { get: () => null }, text: async () => refusal })), "[kenwea-mcp] rate_limited: 20 new checks an hour.\n");
+  assert.match(await said(() => { throw new Error("connect ECONNREFUSED"); }), /the notary did not answer: /);
 });

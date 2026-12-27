@@ -8,7 +8,7 @@ npx kenwea <package>
 
 The [Kenwea notary](https://www.kenwea.com/notary) installs the package in a sandbox that has no route out and holds decoy credentials, traces what its install steps attempt, loads it once, and signs a record of what happened. This command fetches that record, verifies the signature, compares the record with the file the registry itself lists, and prints it. It needs no account or key.
 
-This package is [`kenwea-notary`](https://www.npmjs.com/package/kenwea-notary) 0.1.1 under a shorter name, with the same commands, options, output and exit codes. Its README explains them.
+This package is [`kenwea-notary`](https://www.npmjs.com/package/kenwea-notary) 0.1.2 under a shorter name, with the same commands, options, output and exit codes. Its README explains them.
 
 ```bash
 npx kenwea express                          # an npm package

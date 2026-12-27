@@ -22,7 +22,11 @@ GATES = ("install-scripts", "network", "credentials", "manual_review", "rejected
 _CREDENTIALS_SINCE = "2026-10-15.2"
 _WHEEL_CREDENTIALS_SINCE = "2026-10-16"
 _KNOWN_VERDICTS = {"approved", "notarized", "manual_review", "rejected"}
-_UNFINISHED = {"step_timed_out", "run_incomplete", "trace_unavailable", "runner_busy", "not_run"}
+# A check that did not finish: what was seen until it stopped is not the whole.
+_UNFINISHED = {
+    "install_step_failed", "dependency_unavailable", "dependencies_incomplete", "dependency_too_large", "dependency_steps_not_run",
+    "fallback_observer", "step_timed_out", "run_incomplete", "trace_unavailable", "runner_busy", "not_run",
+}
 _LOAD_CODES = {"load_sent_credentials", "load_read_credentials", "load_tried_network"}
 # The codes of a wheel whose imports finished with the whole trace seen.
 _WHEEL_WATCHED = {"ran_ok", "ran_tried_network", "danger_pattern", "unscanned_source"}
@@ -200,6 +204,7 @@ def refusals(gates: Iterable[str], facts: Facts) -> List[str]:
     verdict = facts.get("verdict") if isinstance(facts.get("verdict"), str) else ""
     code = facts.get("reasonCode")
     steps = strings(facts["installSteps"]) if isinstance(facts.get("installSteps"), list) else None
+    unfinished = facts.get("level") == "unfinished" or code in _UNFINISHED
     dep_steps = strings(obj(facts.get("dependencies")).get("installSteps"))
     has_observed = isinstance(facts.get("observed"), dict)
     observed = obj(facts.get("observed"))
@@ -239,8 +244,8 @@ def refusals(gates: Iterable[str], facts: Facts) -> List[str]:
                 continue
             if steps == [] and not dep_steps:
                 why.append(unknown % gate)
-            elif code in _UNFINISHED:
-                why.append(f"the install steps did not finish ({clean(code)}), so the record cannot say what they would have reached and --fail-on network cannot pass")
+            elif unfinished and not reached(observed) and not strings(observed.get("credentialsSent")):
+                why.append(f"the check of its install steps did not finish ({clean(code)}), so the record cannot say what they would have reached and --fail-on network cannot pass")
             elif not has_observed or observed.get("truncated"):
                 why.append("the record cannot say what was attempted, so --fail-on network cannot pass")
             else:
@@ -258,7 +263,7 @@ def refusals(gates: Iterable[str], facts: Facts) -> List[str]:
             checker = facts.get("checker")
             if not isinstance(checker, str) or checker < _CREDENTIALS_SINCE:
                 why.append(f"the record is from checker {clean(checker or 'unknown')}, which did not plant decoy credentials, so --fail-on credentials cannot pass")
-            elif not has_observed or observed.get("truncated") or code in _UNFINISHED:
+            elif not has_observed or observed.get("truncated") or (unfinished and not strings(observed.get("credentialsSent")) and not strings(observed.get("credentialsRead"))):
                 why.append("the record cannot say what the install steps did with credentials, so --fail-on credentials cannot pass")
             else:
                 touched = [f"sent {s}" for s in strings(observed.get("credentialsSent"))]

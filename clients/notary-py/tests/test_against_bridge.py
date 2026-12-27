@@ -46,7 +46,7 @@ OBSERVED = [
     {"credentialsRead": ["~/.npmrc (npm token)"]},
     {"credentialsSent": ["padded" + " " * 90 + "\u00a0\u3000\u200b\u2800x\ny"]},
 ]
-CODES = ["ran_ok", "ran_tried_network", "no_install_steps", "extract_failed", "run_incomplete", "danger_pattern", "import_failed", "load_tried_network", "load_sent_credentials", None]
+CODES = ["ran_ok", "ran_tried_network", "no_install_steps", "extract_failed", "run_incomplete", "install_step_failed", "dependency_unavailable", "danger_pattern", "import_failed", "load_tried_network", "load_sent_credentials", None]
 TEXTS = [
     "", "github.com", "a.b.c.d.e.f.g.example", "github.com:443", "[2606:4700::1111]:443", "::1", "93.184.215.14", "this is fine", "x\ny", "a" * 70 + ".example.com", "é.example",
     "GET https://github.com/a/b (120 bytes sent, read inside TLS)", "YELL https://github.com/", "TLS to scarf.sh:443 (1585 bytes sent, encrypted)", "connection to 10.0.0.1:25", "GET ftp://x",
@@ -69,6 +69,7 @@ def variants():
             {}, {"load": {"ran": True, "observed": observed}}, {"installSteps": ["postinstall"]}, {"installSteps": ["preinstall", "x y"], "load": None},
             {"installSteps": []}, {"dependencies": {"complete": False, "installSteps": ["@scarf/scarf@1.4.0 postinstall"]}, "installSteps": []},
             {"dependencies": None}, {"checker": "2026-10-15.1"}, {"checker": "2026-10-15.9"}, {"checker": None},
+            {"level": "unfinished", "installSteps": ["postinstall"]},
         ):
             yield {**base, "reasonCode": code, "observed": observed, **change}
     for verdict in ("approved", "notarized", "manual_review", "rejected", "fine", None, 5):

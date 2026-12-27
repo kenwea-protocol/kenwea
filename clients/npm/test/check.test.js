@@ -202,6 +202,26 @@ test("a notary refusal is no answer, with the way around a rate limit", async ()
   assert.match(err.text(), /KENWEA_API_KEY/);
 });
 
+// Since 2026-12-26 the server says what went wrong on its side instead of "the
+// platform did not answer". It is still no answer: exit 3, asked once.
+test("a failure of the platform is no answer, and its sentence is printed", async () => {
+  for (const detail of [
+    "8 checks are already waiting; nothing was started, try again in a few minutes",
+    "the platform had an internal error, so there is no result; correlation id corr_AbC-12_x",
+    "the notary could not connect to the platform, so nothing was started; try again in a minute",
+  ]) {
+    for (const opts of [{}, { failOn: "network" }]) {
+      const refusal = { error: "platform_api_unavailable", detail };
+      const n = network([INIT, { jsonrpc: "2.0", id: 1, result: { isError: true, structuredContent: refusal, content: [{ type: "text", text: JSON.stringify(refusal) }] } }]);
+      const err = sink();
+      const res = await runCheck(CONFIG, URL_REF, io(n.impl, sink(), err), opts);
+      assert.equal(res.code, EXIT.NO_ANSWER);
+      assert.equal(n.posts.length, 2);
+      assert.ok(err.text().includes(`platform_api_unavailable: ${detail}`));
+    }
+  }
+});
+
 // --- an honest non-answer ---
 
 test("an unfetchable artifact reports why, claims no verdict, and is not a failure without a gate", async () => {

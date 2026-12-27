@@ -18,8 +18,10 @@ import { readFile, access } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { readDirects } from "./directs.js";
+import { NPM_NAME, SEMVER, askedByAddress, cutReference, leftOutWords, leftReason, notFromNpm, npmTarball, lockEntries, otherBytes } from "./leftout.js";
+import { cutPnpmKey, isPnpmLock, pnpmDocuments, pnpmKey, pnpmLine } from "./pnpmlock.js";
 
-import { EXIT, KEYS_URL, UNSIGNED, dataLine, extractToolResult, gateRefusals, loadState, matchTarball, normaliseGates, notaryUrl, rpc, verifyRecord } from "./check.js";
+import { EXIT, KEYS_URL, UNSIGNED, dataLine, extractToolResult, gateRefusals, loadState, matchTarball, normaliseGates, notaryUrl, rpc, unfinished, verifyRecord } from "./check.js";
 
 /**
  * @typedef {import("./config.js").BridgeConfig} BridgeConfig
@@ -28,7 +30,7 @@ import { EXIT, KEYS_URL, UNSIGNED, dataLine, extractToolResult, gateRefusals, lo
 const POLL_MS = 30_000;
 
 /**
- * The packages of a package-lock.json (lockfileVersion 2 or 3).
+ * The packages of a package-lock.json (lockfileVersion 2 to 4).
  * @param {string} text
  * @returns {{ok: true, all: number, runs: Array<{name: string, version: string, resolved: string, integrity: string}>} | {ok: false, error: string}}
  */
@@ -61,8 +63,9 @@ export function readLockfile(text) {
   return { ok: true, all, runs };
 }
 
-const NPM_NAME = /^(@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
-const SEMVER = /^\d+\.\d+\.\d+([-+][0-9A-Za-z.+-]*)?$/;
+const NPM_MAX_LOCKFILE_VERSION = 4; // the newest npm writes: 3 with a record of the project's own patches
+
+/** @typedef {import("./leftout.js").LeftOut} LeftOut */
 
 /** @param {string} s */
 function unquote(s) {
@@ -71,22 +74,101 @@ function unquote(s) {
   return s;
 }
 
-/** @param {string} s */
-function splitNameVersion(s) {
-  const i = s.lastIndexOf("@");
-  return i <= 0 ? ["", ""] : [s.slice(0, i), s.slice(i + 1)];
+/**
+ * The packages section of one pnpm-lock.yaml document in block YAML (v5, v6, v9).
+ * @param {string} text
+ * @param {Map<string, LeftOut>} leftOut what is not checked is added here
+ * @returns {Array<{name: string, version: string, resolved: string, integrity: string, runs: boolean | undefined}>}
+ */
+function pnpmYamlEntries(text, leftOut) {
+  const lines = text.split(/\r?\n/);
+  const version = unquote(lines[0].slice("lockfileVersion:".length));
+  const flags = !version.startsWith("9");
+  /** @type {Array<{name: string, version: string, resolved: string, integrity: string, runs: boolean | undefined}>} */
+  const entries = [];
+  const seen = new Map();
+  let inPackages = false;
+  let cur = -1;
+  /** @type {LeftOut | undefined} */
+  let left;
+  for (const line of lines) {
+    if (line && line[0] !== " " && line[0] !== "#") {
+      inPackages = line.trim() === "packages:";
+      cur = -1;
+      left = undefined;
+      continue;
+    }
+    if (!inPackages) continue;
+    const text = pnpmLine(line.trimEnd());
+    if (/^  [^ #]/.test(text)) {
+      cur = -1;
+      left = undefined;
+      const kv = cutPnpmKey(text.slice(2));
+      const p = kv && pnpmKey(version, kv[0]);
+      if (!p) continue; // pnpmDocuments refused such a file
+      const { name, version: ver, reason } = p;
+      if (reason) {
+        left = leftOut.get(`${name}@${ver}`) ?? { name, reason, ...(flags ? { runs: false } : {}) };
+        leftOut.set(`${name}@${ver}`, left);
+      }
+      if (reason || !name) continue;
+      const id = `${name}@${ver}`;
+      if (seen.has(id)) { cur = seen.get(id); continue; }
+      entries.push({ name, version: ver, resolved: "", integrity: "", runs: flags ? false : undefined });
+      cur = entries.length - 1;
+      seen.set(id, cur);
+      continue;
+    }
+    const builds = flags && text === "    requiresBuild: true";
+    if (left && flags) {
+      if (builds) left.runs = true;
+      if (!left.name && text.startsWith("    name: ")) left.name = unquote(text.slice(10));
+    }
+    if (cur < 0) continue;
+    if (builds) entries[cur].runs = true;
+    const integ = /^ {4}(?:resolution:| ).*integrity: (sha512-[A-Za-z0-9+/=]+)/.exec(text);
+    if (integ) entries[cur].integrity = integ[1];
+  }
+  return entries;
 }
 
 /**
- * Any lockfile (0.6.0): a package-lock.json, a pnpm-lock.yaml (v5, v6, v9) or a
- * yarn.lock (v1, berry). Entries the lockfile does not mark as running something
- * or not (pnpm v9, yarn) come back with runs undefined, to be asked of the npm
- * registry from this machine; never of Kenwea.
+ * Every document of a pnpm-lock.yaml, or a refusal (pnpmlock.js).
  * @param {string} text
- * @returns {{ok: true, format: string, entries: Array<{name: string, version: string, resolved: string, integrity: string, runs: boolean | undefined}>} | {ok: false, error: string}}
+ * @returns {ReturnType<typeof readAnyLockfile>}
  */
-export function readAnyLockfile(text) {
+function readPnpmLock(text) {
+  const read = pnpmDocuments(text);
+  if (!read.ok) return read;
+  /** @type {Map<string, {name: string, version: string, resolved: string, integrity: string, runs: boolean | undefined}>} */
+  const entries = new Map();
+  /** @type {Map<string, LeftOut>} */
+  const leftOut = new Map();
+  for (const d of read.docs) if (!("yaml" in d)) for (const [id, l] of d.leftOut) leftOut.set(id, l);
+  for (const e of read.docs.flatMap((d) => ("yaml" in d ? pnpmYamlEntries(d.yaml, leftOut) : d.entries))) {
+    const before = entries.get(`${e.name}@${e.version}`);
+    if (!before) entries.set(`${e.name}@${e.version}`, e);
+    else if (e.integrity) before.integrity = e.integrity;
+  }
+  return { ok: true, format: "pnpm-lock.yaml", entries: [...entries.values()], leftOut: [...leftOut.values()] };
+}
+
+/**
+ * Any lockfile (0.6.0): a package-lock.json, a pnpm-lock.yaml (v5, v6, v9, v13)
+ * or a yarn.lock (v1, berry). Entries the lockfile does not mark as running
+ * something or not (pnpm v9 and v13, yarn) come back with runs undefined, to be
+ * asked of the npm registry from this machine; never of Kenwea. leftOut holds what
+ * is not checked, with the reason (leftout.js).
+ * @param {string} text
+ * @param {string} [packageJson] the package.json beside a package-lock.json
+ * @returns {{ok: true, format: string, entries: Array<{name: string, version: string, resolved: string, integrity: string, runs: boolean | undefined}>, leftOut: LeftOut[]} | {ok: false, error: string}}
+ */
+export function readAnyLockfile(text, packageJson) {
   const t = text.replace(/^\uFEFF/, "").trim().replace(/^---\s*/, "");
+  /** @type {Map<string, LeftOut>} */
+  const leftOut = new Map();
+  if (/^(<<<<<<<|>>>>>>>) /m.test(t)) return { ok: false, error: "the lockfile holds an unfinished git merge, so nothing in it was checked" };
+  if (isPnpmLock(t)) return readPnpmLock(text);
   if (t.startsWith("{")) {
     let doc;
     try {
@@ -94,83 +176,61 @@ export function readAnyLockfile(text) {
     } catch (e) {
       return { ok: false, error: "not JSON" };
     }
+    if (doc && !(doc.lockfileVersion <= NPM_MAX_LOCKFILE_VERSION) && doc.lockfileVersion !== undefined) {
+      return { ok: false, error: `lockfileVersion ${doc.lockfileVersion} is newer than the package-lock.json versions this reads (2 to ${NPM_MAX_LOCKFILE_VERSION}), so nothing in it was checked` };
+    }
     if (!doc || typeof doc !== "object" || !doc.packages || !(doc.lockfileVersion >= 2)) {
       return { ok: false, error: `lockfileVersion ${doc && doc.lockfileVersion} has no hasInstallScript flags; regenerate it with npm 7 or later (npm install --package-lock-only)` };
     }
-    const seen = new Set();
-    const entries = [];
-    for (const [key, p] of Object.entries(doc.packages)) {
-      const at = key.lastIndexOf("node_modules/");
-      if (!key || at < 0 || !p || p.link || !p.version) continue;
-      const name = typeof p.name === "string" && p.name ? p.name : key.slice(at + "node_modules/".length);
-      const id = `${name}@${p.version}`;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      entries.push({ name, version: String(p.version), resolved: typeof p.resolved === "string" ? p.resolved : "", integrity: typeof p.integrity === "string" ? p.integrity : "", runs: p.hasInstallScript === true });
+    /** @type {Map<string, {name: string, version: string, resolved: string, integrity: string, runs: boolean}>} */
+    const entries = new Map();
+    // What comes from npm first: of two entries with one name and version and
+    // different bytes, that is the one to check.
+    const npm = (/** @type {{resolved: string}} */ e) => (!e.resolved || npmTarball(e.resolved) ? 0 : 1);
+    for (const { reason, ...e } of [...lockEntries(doc.packages, packageJson).values()].sort((a, b) => npm(a) - npm(b))) {
+      const id = `${e.name}@${e.version}`, had = entries.get(id);
+      const why = reason || (had && otherBytes(had.integrity, e.integrity) ? "address" : "");
+      if (why) {
+        const left = `${why} ${e.name}@${e.resolved || e.version}`;
+        leftOut.set(left, { name: e.name, reason: why, runs: e.runs || leftOut.get(left)?.runs === true });
+      } else if (had) {
+        had.runs ||= e.runs; // one flag is enough
+        had.integrity ||= e.integrity;
+      } else entries.set(id, e);
     }
-    return { ok: true, format: "package-lock.json", entries };
+    return { ok: true, format: "package-lock.json", entries: [...entries.values()], leftOut: [...leftOut.values()] };
   }
   const lines = t.split(/\r?\n/);
-  if (t.startsWith("lockfileVersion:")) {
-    const version = unquote(lines[0].slice("lockfileVersion:".length));
-    const flags = !version.startsWith("9");
-    /** @type {Array<{name: string, version: string, resolved: string, integrity: string, runs: boolean | undefined}>} */
-    const entries = [];
-    const seen = new Map();
-    let inPackages = false;
-    let cur = -1;
-    for (const line of lines) {
-      if (line && line[0] !== " " && line[0] !== "#") {
-        inPackages = line.trim() === "packages:";
-        cur = -1;
-        continue;
-      }
-      if (!inPackages) continue;
-      if (/^  \S/.test(line) && line.trim().endsWith(":")) {
-        let key = unquote(line.trim().slice(0, -1)).replace(/^\//, "");
-        const paren = key.indexOf("(");
-        if (paren > 0) key = key.slice(0, paren);
-        let name = "", ver = "";
-        if (version.startsWith("5")) {
-          const i = key.lastIndexOf("/");
-          if (i > 0) [name, ver] = [key.slice(0, i), key.slice(i + 1).split("_")[0]];
-        } else [name, ver] = splitNameVersion(key);
-        cur = -1;
-        if (!SEMVER.test(ver) || !NPM_NAME.test(name)) continue;
-        const id = `${name}@${ver}`;
-        if (seen.has(id)) { cur = seen.get(id); continue; }
-        entries.push({ name, version: ver, resolved: "", integrity: "", runs: flags ? false : undefined });
-        cur = entries.length - 1;
-        seen.set(id, cur);
-        continue;
-      }
-      if (cur < 0) continue;
-      const tl = line.trim();
-      if (tl === "requiresBuild: true" && flags) entries[cur].runs = true;
-      const integ = /integrity: (sha512-[A-Za-z0-9+/=]+)/.exec(tl);
-      if (integ) entries[cur].integrity = integ[1];
-    }
-    return { ok: true, format: "pnpm-lock.yaml", entries };
-  }
   if (text.includes("# yarn lockfile v1")) {
     /** @type {Array<{name: string, version: string, resolved: string, integrity: string, runs: boolean | undefined}>} */
     const entries = [];
     const seen = new Set();
-    let name = "", ver = "", resolved = "", integrity = "";
+    let name = "", spec = "", ver = "", resolved = "", integrity = "", byAddress = false;
     const flush = () => {
-      const m = /^https:\/\/registry\.(?:yarnpkg\.com|npmjs\.org)\/((?:@[^/]+\/)?[^/]+)\/-\/[^/]+-(\d+\.\d+\.\d+[^/]*)\.tgz/.exec(resolved);
+      const m = /^https:\/\/registry\.(?:yarnpkg\.com|npmjs\.org)\/((?:@[^/]+\/)?[^/]+)\/-\/[^/]+-(\d+\.\d+\.\d+[^/]*)\.tgz$/.exec(resolved.split("#")[0]);
       if (m && m[2] === ver) name = m[1];
-      if (SEMVER.test(ver) && NPM_NAME.test(name) && !seen.has(`${name}@${ver}`)) {
+      const from = resolved || (spec.includes(":") ? spec : ""); // file: says no more than this
+      const reason = notFromNpm(from) || (byAddress && "address") || (ver && !(SEMVER.test(ver) && NPM_NAME.test(name)) ? "name" : "");
+      if (reason) leftOut.set(`${name}@${reason === "name" ? ver : from}`, { name, reason });
+      else if (ver && !seen.has(`${name}@${ver}`)) {
         seen.add(`${name}@${ver}`);
-        entries.push({ name, version: ver, resolved: resolved.split("#")[0].replace("https://registry.yarnpkg.com/", "https://registry.npmjs.org/"), integrity, runs: undefined });
+        entries.push({ name, version: ver, resolved: resolved.split("#")[0].replace(/^https:\/\/registry\.yarnpkg\.com\//, "https://registry.npmjs.org/"), integrity, runs: undefined });
       }
-      name = ver = resolved = integrity = "";
+      name = spec = ver = resolved = integrity = "";
+      byAddress = false;
     };
     for (const line of lines) {
       if (!line || line.startsWith("#")) continue;
       if (line[0] !== " ") {
         flush();
-        [name] = splitNameVersion(unquote(line.replace(/:$/, "").split(",")[0]));
+        const asked = line.replace(/:$/, "").split(",").map((one) => unquote(one.trim()));
+        byAddress = asked.some((one) => askedByAddress(cutReference(one)[1]));
+        [name, spec] = cutReference(asked[0]);
+        if (spec.startsWith("npm:")) {
+          const alias = spec.slice(4);
+          [name, spec] = cutReference(alias);
+          if (!name) [name, spec] = [alias, ""];
+        }
         continue;
       }
       const tl = line.trim();
@@ -179,7 +239,7 @@ export function readAnyLockfile(text) {
       else if (tl.startsWith("integrity ")) integrity = tl.slice(10).trim();
     }
     flush();
-    return { ok: true, format: "yarn.lock", entries };
+    return { ok: true, format: "yarn.lock", entries, leftOut: [...leftOut.values()] };
   }
   if (text.includes("__metadata:")) {
     /** @type {Array<{name: string, version: string, resolved: string, integrity: string, runs: boolean | undefined}>} */
@@ -189,16 +249,27 @@ export function readAnyLockfile(text) {
       const tl = line.trim();
       if (!tl.startsWith("resolution:")) continue;
       const res = unquote(tl.slice("resolution:".length));
-      const i = res.indexOf("@npm:");
-      if (i <= 0 || res.startsWith("patch:")) continue;
-      const name = res.slice(0, i), ver = res.slice(i + 5);
-      if (!SEMVER.test(ver) || !NPM_NAME.test(name) || seen.has(`${name}@${ver}`)) continue;
+      // The package a patch: changes has an entry of its own. Where the tarball is
+      // not at npm's usual address, "::" and the address follow.
+      let [name, ver] = cutReference(res);
+      let reason = "";
+      if (ver.startsWith("npm:")) {
+        ver = ver.slice(4).split("::", 1)[0];
+        if (!SEMVER.test(ver) || !NPM_NAME.test(name)) reason = "name";
+      } else if (npmTarball(ver)) {
+        ({ name, version: ver } = /** @type {{name: string, version: string}} */ (npmTarball(ver)));
+      } else {
+        reason = leftReason(ver);
+        if (!reason) continue;
+      }
+      if (reason) leftOut.set(`${name}@${ver}`, { name, reason });
+      if (reason || seen.has(`${name}@${ver}`)) continue;
       seen.add(`${name}@${ver}`);
       entries.push({ name, version: ver, resolved: "", integrity: "", runs: undefined });
     }
-    return { ok: true, format: "yarn.lock", entries };
+    return { ok: true, format: "yarn.lock", entries, leftOut: [...leftOut.values()] };
   }
-  return { ok: false, error: "not a lockfile this reads: package-lock.json (v2, v3), pnpm-lock.yaml and yarn.lock (v1 and berry) are" };
+  return { ok: false, error: "not a lockfile this reads: package-lock.json (v2 to v4), pnpm-lock.yaml and yarn.lock (v1 and berry) are" };
 }
 
 /**
@@ -265,7 +336,15 @@ export async function runCheckTree(config, path, io = {}, opts = {}) {
     err.write(`[kenwea-mcp] could not read ${dataLine(file)}: ${dataLine(/** @type {any} */ (e).message)}\n`);
     return { code: EXIT.USAGE };
   }
-  const parsed = readAnyLockfile(text);
+  // A yarn.lock does not say which packages are the project's own, and a
+  // package-lock.json does not have the overrides; the package.json beside it does.
+  let packageJson;
+  try {
+    packageJson = await readFile(join(dirname(file), "package.json"), "utf8");
+  } catch (e) {
+    /* without it, a yarn tree is checked package by package, and that is said */
+  }
+  const parsed = readAnyLockfile(text, packageJson);
   if (!parsed.ok) {
     err.write(`[kenwea-mcp] ${dataLine(file)}: ${dataLine(parsed.error)}\n`);
     return { code: EXIT.USAGE };
@@ -275,18 +354,8 @@ export async function runCheckTree(config, path, io = {}, opts = {}) {
     await askRegistry(io.registryFetch ?? doFetch, parsed.entries);
   }
   const unknown = parsed.entries.filter((e) => e.runs === undefined);
-  // A yarn.lock does not say which packages are the project's own; the
-  // package.json beside it does.
-  let packageJson;
-  if (parsed.format === "yarn.lock") {
-    try {
-      packageJson = await readFile(join(dirname(file), "package.json"), "utf8");
-    } catch (e) {
-      /* without it, each package is checked on its own, and that is said */
-    }
-  }
   const directs = readDirects(text, parsed.format, packageJson);
-  const lock = { all: parsed.entries.length, runs: parsed.entries.filter((e) => e.runs === true), unknown: unknown.length, format: parsed.format, directs: directs.length };
+  const lock = { all: parsed.entries.length, runs: parsed.entries.filter((e) => e.runs === true), unknown: unknown.length, format: parsed.format, directs: directs.length, leftOut: parsed.leftOut };
 
   const deadline = Date.now() + Math.max(0, opts.waitSeconds ?? 0) * 1000;
   /** @type {any} */
@@ -294,7 +363,7 @@ export async function runCheckTree(config, path, io = {}, opts = {}) {
   for (;;) {
     tree = lock.runs.length ? await askTree(doFetch, config, lock.runs, directs) : { packages: [] };
     if (!tree.ok && lock.runs.length) {
-      err.write(`[kenwea-mcp] the notary did not answer: ${dataLine(tree.error)}\n`);
+      err.write(`[kenwea-mcp] ${tree.answered ? "" : "the notary did not answer: "}${dataLine(tree.error)}\n`);
       return { code: EXIT.NO_ANSWER };
     }
     const waiting = (tree.packages || []).filter((/** @type {any} */ p) => p.status === "queued").length;
@@ -338,8 +407,25 @@ export async function runCheckTree(config, path, io = {}, opts = {}) {
     }
   }
 
+  // A package that was sent and has no row is one the answer passed over.
+  const said = new Set(rows.map((r) => `${r.name}@${r.version}`));
+  for (const r of lock.runs) if (!said.has(`${r.name}@${r.version}`)) rows.push({ name: r.name, version: r.version, status: "no_answer" });
+  // A covered package is answered by the record of the direct dependency that
+  // covers it, which is a row of its own and is gated as one. Without that row
+  // nothing answers for it.
+  const own = new Set(rows.filter((r) => r.status !== "covered").map((r) => `${r.name}@${r.version}`));
+  for (const r of rows) if (r.status === "covered" && !own.has(r.coveredBy || "")) Object.assign(r, { status: "no_answer", error: `${r.coveredBy || "the package"} is said to cover it and is not in the answer` });
+  // Another version of the same package is covered only when the signed record of
+  // the one that covers it says that it ran there (0.8.6).
+  for (const r of rows) {
+    const by = r.status === "covered" && rows.find((o) => o.name === r.name && o.version !== r.version && `${o.name}@${o.version}` === r.coveredBy);
+    if (!by || !by.facts) continue;
+    const ran = by.facts.dependencies && by.facts.dependencies.installSteps;
+    if (!Array.isArray(ran) || !ran.some((s) => String(s).startsWith(`${r.name}@${r.version} `))) Object.assign(r, { status: "no_answer", error: `the record of ${r.coveredBy} does not say that it ran there` });
+  }
+
   if (opts.json) {
-    out.write(JSON.stringify({ lockfile: file, format: lock.format, packages: lock.all, runSomething: lock.runs.length, unknown: lock.unknown, checkedThrough: tree.checkedThrough || "each_package", results: rows.map(({ item, ...r }) => r) }) + "\n");
+    out.write(JSON.stringify({ lockfile: file, format: lock.format, packages: lock.all, runSomething: lock.runs.length, unknown: lock.unknown, leftOut: lock.leftOut, checkedThrough: tree.checkedThrough || "each_package", results: rows.map(({ item, ...r }) => r) }) + "\n");
   } else {
     out.write(render(file, lock, rows));
   }
@@ -349,14 +435,22 @@ export async function runCheckTree(config, path, io = {}, opts = {}) {
   if (unverified.length) return { code: EXIT.UNVERIFIED };
   if (!gates.length) return { code: EXIT.OK };
   if (lock.unknown) err.write(`[kenwea-mcp] gate: ${lock.unknown} package(s) could not be classified, so --fail-on ${gates.join(",")} cannot pass\n`);
-  // A covered package is answered by the record of the direct dependency that
-  // covers it, which is a row of its own and is gated as one.
+  const which = `--fail-on ${gates.join(",")}`;
+  // What was left out has no record: a gate says so, and does not pass where the
+  // lockfile says it runs something, or where it is an npm package.
+  const holds = (/** @type {LeftOut} */ l) => l.runs || l.reason === "name";
+  const open = lock.leftOut.filter(holds);
+  if (open.length) err.write(`[kenwea-mcp] gate: ${open.length} of the entries left out run something at install, or have a name this does not read (${names(open)}), so ${which} cannot pass\n`);
+  if (lock.leftOut.length > open.length) err.write(`[kenwea-mcp] gate: ${lock.leftOut.length - open.length} left out and not checked (${leftOutWords(lock.leftOut.filter((l) => !holds(l)))}), so ${which} does not cover them\n`);
   const pending = rows.filter((r) => r.status !== "answered" && r.status !== "covered");
-  for (const r of pending) err.write(`[kenwea-mcp] gate: ${dataLine(r.name)}@${dataLine(r.version)} has no record yet (${dataLine(r.status)}), so --fail-on ${gates.join(",")} cannot pass; try --wait 600\n`);
+  // The verdict gates read a verdict, and a check that did not finish may have a
+  // passing one; the other gates refuse it themselves (gateRefusals).
+  for (const r of rows) if (r.facts && !(r.refusals || []).length && unfinished(r.facts)) err.write(`[kenwea-mcp] gate: ${dataLine(r.name)}@${dataLine(r.version)}: the check did not finish (${dataLine(r.facts.reasonCode)}), which is not a pass; ${which} lets it through\n`);
+  for (const r of pending) err.write(`[kenwea-mcp] gate: ${dataLine(r.name)}@${dataLine(r.version)} ${noRecord(r)}, so ${which} cannot pass; ${whatToDo(r)}\n`);
   const refused = rows.filter((r) => r.refusals && r.refusals.length);
   for (const r of refused) for (const why of r.refusals || []) err.write(`[kenwea-mcp] gate: ${dataLine(r.name)}@${dataLine(r.version)}: ${why}\n`);
   if (refused.length) return { code: EXIT.GATE };
-  if (pending.length || lock.unknown) return { code: EXIT.NO_ANSWER };
+  if (pending.length || open.length || lock.unknown) return { code: EXIT.NO_ANSWER };
   return { code: EXIT.OK };
 }
 
@@ -384,21 +478,63 @@ async function askTree(doFetch, config, runs, directs = []) {
   if (!res.ok) return { ok: false, error: res.error || `HTTP ${res.status}` };
   const result = extractToolResult(res.body);
   if (res.body && res.body.result && res.body.result.isError) {
-    return { ok: false, error: `${(result && result.error) || "refused"}: ${(result && result.detail) || ""}` };
+    // This is its answer: a sentence of its own on why there is no tree.
+    return { ok: false, answered: true, error: `${(result && result.error) || "refused"}${result && result.detail ? `: ${result.detail}` : ""}` };
   }
   if (!result || typeof result !== "object") return { ok: false, error: "no readable result" };
   return { ok: true, ...result };
 }
 
-/** @param {string} file @param {{all: number, runs: any[], unknown?: number, format?: string, directs?: number}} lock @param {any[]} rows */
+/** Why a row has no record to gate on. @param {{status: string, error?: string}} r */
+function noRecord(r) {
+  switch (r.status) {
+    case "queued": return "has no record yet (queued)";
+    case "not_queued": return "has no record and is not queued for a check";
+    case "not_checkable": return "is not a package and version of the npm registry";
+    case "no_answer": return r.error ? `has no answer (${dataLine(r.error)})` : "is not in the notary's answer";
+    case "unreachable": return `has a record that was not compared with your lockfile (${dataLine(r.error)})`;
+  }
+  return `has no record (${dataLine(r.status)})`;
+}
+
+/**
+ * What the person who runs the build can do about it. Waiting helps only a
+ * package that is queued.
+ * @param {{name: string, version: string, status: string, error?: string, coveredBy?: string}} r
+ */
+function whatToDo(r) {
+  // The name comes from the lockfile or the answer, and this is a line to copy.
+  const alone = NPM_NAME.test(r.name) && SEMVER.test(r.version) ? `check it on its own (npx -y @kenwea/mcp check ${r.name}@${r.version})` : "check it on its own";
+  switch (r.status) {
+    case "queued": return "try --wait 600, or run this again later";
+    case "not_queued": return `${alone}, then run this again`;
+    case "not_checkable": return "waiting does not change that, so read what it runs at install yourself";
+    // The notary answers from the record it keeps, so asking again changes nothing.
+    case "no_answer": if (r.error && r.error.startsWith("the record of ")) return `this stays so until the notary has a newer record of ${r.coveredBy}, so ${alone} and decide from that`;
+      return `run this again, and if it stays so ${alone}`;
+    case "unreachable": return "run this again where that address can be read";
+  }
+  return `run this again, or ${alone}`;
+}
+
+/** The names of what was left out, for the person at this terminal. @param {LeftOut[]} left */
+function names(left) {
+  const known = left.filter((l) => l.name);
+  const shown = known.slice(0, 10).map((l) => dataLine(l.name));
+  if (left.length > shown.length) shown.push(`${shown.length ? "and " : ""}${left.length - shown.length} more`);
+  return shown.join(", ");
+}
+
+/** @param {string} file @param {{all: number, runs: any[], unknown?: number, format?: string, directs?: number, leftOut: LeftOut[]}} lock @param {any[]} rows */
 function render(file, lock, rows) {
   const answered = rows.filter((r) => r.facts);
-  const queued = rows.filter((r) => r.status === "queued" || r.status === "not_queued");
+  const queued = rows.filter((r) => !["answered", "covered", "unverified", "unreachable"].includes(r.status));
   const covered = rows.filter((r) => r.status === "covered");
   const lines = [`Kenwea notary: ${dataLine(file)}`, ""];
   const said = lock.format === "package-lock.json" ? "your lockfile says so" : "your lockfile or, where it does not say, the npm registry, asked from here";
   lines.push(`  ${lock.all} packages; ${lock.all - lock.runs.length - (lock.unknown || 0)} run nothing of their own at install (${said}; their names did not go to Kenwea, except your direct dependencies').`);
   if (lock.unknown) lines.push(`  ${lock.unknown} could not be asked of the registry in time and are not checked.`);
+  if (lock.leftOut.length) lines.push(`  ${lock.leftOut.length} more left out and not checked: ${leftOutWords(lock.leftOut)} (${names(lock.leftOut)}).`);
   lines.push(`  ${lock.runs.length} run something. ${answered.length} record(s) verified, ${queued.length} not checked yet.`);
   if (lock.directs) lines.push("  Checked through your direct dependencies, each with its whole tree, so a step runs under the package that pulled it in.");
   else lines.push("  The lockfile does not say which packages are your own, so each was checked on its own; a step that acts only under its parent can look quiet.");
@@ -414,10 +550,10 @@ function render(file, lock, rows) {
     if (r.item && r.item.summary && r.facts.level !== "quiet") lines.push(`  ${" ".repeat(18)} ${UNSIGNED} ${dataLine(r.item.summary, 300)}`);
   }
   for (const r of covered) lines.push(`  ${"UNDER".padEnd(18)} ${dataLine(r.name)}@${dataLine(r.version)}, run inside ${dataLine(r.item && r.item.coveredBy)}`);
-  for (const r of queued) lines.push(`  ${"QUEUED".padEnd(18)} ${dataLine(r.name)}@${dataLine(r.version)}`);
+  for (const r of queued) lines.push(`  ${(r.status === "queued" ? "QUEUED" : "NO RECORD").padEnd(18)} ${dataLine(r.name)}@${dataLine(r.version)}`);
   for (const r of rows.filter((x) => x.status === "unverified")) lines.push(`  ${"NOT VERIFIED".padEnd(18)} ${dataLine(r.name)}@${dataLine(r.version)}`);
   for (const r of rows.filter((x) => x.status === "unreachable")) lines.push(`  ${"NOT READ".padEnd(18)} ${dataLine(r.name)}@${dataLine(r.version)}: ${dataLine(r.error)}`);
-  if (queued.length) lines.push("", "  Queued packages are checked in the background, about two a minute. Run again later, or add --wait 600.");
+  if (queued.some((r) => r.status === "queued")) lines.push("", "  Queued packages are checked in the background, about two a minute. Run again later, or add --wait 600.");
   lines.push("", "  Each record is signed and was verified here against the published keys:", `  ${KEYS_URL}`, "");
   return lines.join("\n");
 }

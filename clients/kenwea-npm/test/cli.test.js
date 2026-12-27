@@ -36,7 +36,7 @@ test("help and version say whose they are, on the stream they belong to", () => 
   assert.match(run(["--help"]).stdout, /^kenwea runs kenwea-notary\./);
   assert.match(run([]).stderr, /^kenwea runs kenwea-notary\./);
   assert.equal(run([]).stdout, "[]");
-  assert.equal(run(["--version"]).stdout, 'kenwea 0.1.0, kenwea-notary ["--version"]');
+  assert.equal(run(["--version"]).stdout, 'kenwea 0.1.1, kenwea-notary ["--version"]');
 });
 
 // @kenwea/mcp has a command named kenwea too. Installed beside this package, it can

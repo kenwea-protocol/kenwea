@@ -139,6 +139,12 @@ class Signature(unittest.TestCase):
         self.assertEqual(self.web.asked, [{"artifactRef": TGZ}])
         self.assertIn("was downloaded here and matches its integrity hash and the signed sha256", r.compared)
 
+    def test_a_check_that_did_not_finish_passes_no_gate_on_it(self):
+        watched = {"installSteps": ["postinstall"], "observed": {"dns": [], "network": []}, "checker": "2026-12-25.1"}
+        for change, code in (({}, 0), ({"level": "unfinished", "reasonCode": "install_step_failed"}, 1), ({"level": "unfinished", "reasonCode": "dependency_unavailable"}, 1)):
+            r = self.run_check(record({**QUIET, **watched, **change}), fail_on="network,credentials")
+            self.assertEqual((r.exit_code, len(r.refusals)), (code, 2 * code), r.refusals)
+
     def test_an_unsigned_field_that_contradicts_the_record_is_exit_4(self):
         for name, other in (("level", "nothing_runs"), ("reasonCode", "no_install_steps"), ("installSteps", ["postinstall"])):
             r = self.run_check({**record({"level": "quiet", "installSteps": [], **QUIET}), name: other})
@@ -249,6 +255,14 @@ class NoAnswer(unittest.TestCase):
                 self.assertEqual((r.exit_code, r.verified), (3, False), answer)
                 self.assertTrue(r.problem)
         self.assertIn("rate_limited: resets in 60 seconds", self.run_check([{"error": "rate_limited", "detail": "resets in 60 seconds"}])[0].problem)
+
+    def test_a_failure_of_the_platform_is_asked_once_and_said(self):
+        for detail in ("8 checks are already waiting; nothing was started, try again in a few minutes",
+                       "the platform had an internal error, so there is no result; correlation id corr_AbC-12_x"):
+            for options in ({}, {"fail_on": "rejected"}):
+                r, w, _ = self.run_check([{"error": "platform_api_unavailable", "detail": detail}], **options)
+                self.assertEqual((r.exit_code, len(w.asked)), (3, 1))
+                self.assertIn(f"platform_api_unavailable: {detail}", r.problem)
 
     def test_checked_without_a_record_is_unverified(self):
         for answer in ({"checked": True}, {"checked": True, "signedAttestation": []}):

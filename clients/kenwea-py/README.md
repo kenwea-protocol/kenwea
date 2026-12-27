@@ -11,7 +11,7 @@ The [Kenwea notary](https://www.kenwea.com/notary) runs the package in a sandbox
 
 A name without a prefix is a PyPI project. Write `npm:` in front of an npm one: `kenwea npm:express`. The npm package `kenwea` (`npx kenwea express`) reads bare names as npm packages, so the first line of the output always gives the registry, name and version.
 
-This package is a thin front for [`kenwea-notary`](https://pypi.org/project/kenwea-notary/), pinned to 0.1.0, which does all the work. The options, output and exit codes are the same.
+This package is a thin front for [`kenwea-notary`](https://pypi.org/project/kenwea-notary/), pinned to 0.1.1, which does all the work. The options, output and exit codes are the same.
 
 ## Example
 
